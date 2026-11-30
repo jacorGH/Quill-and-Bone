@@ -22,10 +22,11 @@ const SURF = {
 export const WATER_H = -0.35;
 
 export class World {
+  static MARGIN = 12;
   constructor(def) {
     this.def = def; this.id = def.id;
     const W = (this.W = def.W), H = (this.H = def.H), n = W * H;
-    this.surf = new Array(n).fill('grass');
+    this.surf = new Array(n).fill('grass'); this.rocksInWater = [];
     this.h = new Float32Array(n);
     this.drop = new Float32Array(n);   // ramp: height drop toward south edge
     this.block = new Float32Array(n);  // wall/pillar height above ground
@@ -101,6 +102,21 @@ export class World {
     t.ambush = (a) => w.ambushes.push(a);
     t.label = (name, x0, z0, x1, z1) => w.labels.push({ name, x0, z0, x1, z1 });
     t.dress = (o = {}) => {
+      // water's edge: reeds on the bank, lily pads on calm water, the odd rock in the current
+      const isW = (x, z) => w.inb(x, z) && w.surf[w.i(x, z)] === 'water' && !w.block[w.i(x, z)];
+      for (let z = 1; z < H - 1; z++) for (let x = 1; x < W - 1; x++) {
+        const i = w.i(x, z);
+        if (isW(x, z)) {
+          let n = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) n += isW(x + dx, z + dz) ? 1 : 0;
+          const wy = w.h[i] + 0.02;
+          if (n >= 3 && R() < (o.lilies ?? 0.09)) w.decor.push({ frame: 'lily' + (R() < 0.25 ? 1 : 0), x: x + 0.2 + R() * 0.6, z: z + 0.3 + R() * 0.5, y: wy, s: 0.8 + R() * 0.3, flip: R() < 0.5, flat: true });
+          else if (n >= 2 && R() < 0.035) { w.decor.push({ frame: 'rock' + (R() < 0.5 ? 0 : 1), x: x + 0.5, z: z + 0.55, y: wy - 0.15, s: 0.8 + R() * 0.4, flip: R() < 0.5 }); w.rocksInWater.push({ x: x + 0.5, z: z + 0.55, y: wy }); }
+          continue;
+        }
+        if (w.solid[i] || w.block[i] || w.keep[i] || ['dirt', 'flagstone', 'logs', 'stairs', 'planks', 'cobble'].includes(w.surf[i])) continue;
+        let shore = false; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (isW(x + dx, z + dz)) shore = true;
+        if (shore && R() < (o.reeds ?? 0.3)) t.D('reeds' + (R() < 0.5 ? 0 : 1), x + 0.2 + R() * 0.6, z + 0.4 + R() * 0.4, { s: 0.85 + R() * 0.3, flip: R() < 0.5 });
+      }
       for (let z = 1; z < H - 1; z++) for (let x = 1; x < W - 1; x++) {
         const i = w.i(x, z), s = w.surf[i];
         if (w.solid[i] || w.block[i]) continue;
@@ -123,6 +139,25 @@ export class World {
       if (hit) this.solid[this.i(d.tx, d.tz)] = 0;
       return !hit;
     });
+    this.dressMargin(R);
+  }
+  dressMargin(R) {
+    const M = World.MARGIN, W = this.W, H = this.H, kinds = this.def.marginTrees || ['ash', 'ash', 'pine', 'green'];
+    const roadNear = (x, z, r) => { for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { const e = this.edge(x + dx, z + dz); if (e.road || e.water) return true; } return false; };
+    for (let z = -M; z < H + M; z++) for (let x = -M; x < W + M; x++) {
+      if (this.inb(x, z)) continue;
+      const e = this.edge(x, z); if (e.road || e.water) continue;
+      const south = z >= H; // keep the near (camera-side) edge low so it never hides the hero
+      let dens = e.d <= 1 ? 0.35 : 0.6;
+      if (roadNear(x, z, 1)) dens = 0.06; else if (roadNear(x, z, 2)) dens *= 0.5;
+      if (south && e.d < 4) dens = 0;
+      const y = e.h, r = R();
+      if (r < dens) {
+        const k = kinds[Math.floor(R() * kinds.length)], v = Math.floor(R() * 3);
+        const f = k === 'pine' ? 'tree_pine' + (v % 2) : k === 'dead' ? 'tree_dead0' : k === 'green' ? 'tree_green' + v : 'tree_ash' + v;
+        this.decor.push({ frame: f, x: x + 0.5 + (R() - 0.5) * 0.4, z: z + 0.6, y, s: 0.95 + R() * 0.3, flip: R() < 0.5, margin: true });
+      } else if (r < dens + 0.12) this.decor.push({ frame: R() < 0.7 ? 'bush' + (R() < 0.5 ? 0 : 1) : 'rock' + (R() < 0.5 ? 0 : 1), x: x + 0.5, z: z + 0.6, y, s: 0.9 + R() * 0.3, flip: R() < 0.5, margin: true });
+    }
   }
   addCampfire(x, z, save, id) {
     const y = this.groundAt(x, z);
@@ -137,6 +172,22 @@ export class World {
     return { name: lb ? lb.name : this.name, amb: this.env.amb, sun: this.env.sun, fog: this.env.fog, music: this.music };
   }
 
+  // land beyond the playable edge: the edge row carries on outward (roads and rivers keep going),
+  // and wild ground rises into wooded hills so the region never ends in empty sky
+  edge(x, z) {
+    const W = this.W, H = this.H, cx = clamp(x, 0, W - 1), cz = clamp(z, 0, H - 1), i = this.i(cx, cz);
+    const d = Math.max(cx - x, x - cx, cz - z, z - cz);
+    let s = this.surf[i];
+    const water = s === 'water', road = !water && ['dirt', 'cobble', 'flagstone', 'logs', 'planks', 'stairs', 'stone', 'stone2'].includes(s);
+    let h = this.h[i] - this.drop[i] * 0.5 + (this.block[i] > 0 && !road ? Math.min(this.block[i], 2) : 0);
+    if (road) s = 'dirt';
+    else if (!water && !SURF[s]) s = 'grass';
+    else if (!water && this.block[i] > 0) s = this.def.wild || 'grass';
+    // gentle terraces climbing away from the edge (not on roads or rivers)
+    const n = ((x * 928371 + z * 1237) >>> 0) % 5;
+    if (!road && !water) h += (d >= 5 + (n % 2) ? 1 : 0) + (d >= 9 + (n % 3) ? 1 : 0);
+    return { h, s, road, water, d };
+  }
   groundAt(x, z) {
     const tx = Math.floor(x), tz = Math.floor(z);
     if (!this.inb(tx, tz)) return 0;
@@ -261,14 +312,15 @@ export class World {
       const tex = T(tileVariant(s.top, x, z));
       const kind = s.water ? 1 : 0;
       let uv = uvFull(tex);
-      quad([[x, hs, z + 1], [x + 1, hs, z + 1], [x + 1, hn, z], [x, hn, z]], this.drop[i] ? [0, 0.7, -0.7] : [0, 1, 0], uv, [ao(x, z + 1), ao(x + 1, z + 1), ao(x + 1, z), ao(x, z)], kind);
+      const wsh = (cx, cz) => { for (const [ax, az] of [[cx - 1, cz - 1], [cx, cz - 1], [cx - 1, cz], [cx, cz]]) { const e = this.inb(ax, az) ? this.surf[this.i(ax, az)] === 'water' && !this.block[this.i(ax, az)] : this.edge(ax, az).water; if (!e) return 2; } return 1; };
+      quad([[x, hs, z + 1], [x + 1, hs, z + 1], [x + 1, hn, z], [x, hn, z]], this.drop[i] ? [0, 0.7, -0.7] : [0, 1, 0], uv, kind ? [wsh(x, z + 1), wsh(x + 1, z + 1), wsh(x + 1, z), wsh(x, z)] : [ao(x, z + 1), ao(x + 1, z + 1), ao(x + 1, z), ao(x, z)], kind);
       // side faces toward lower neighbors
       const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]];
       for (const [dx, dz] of sides) {
         const nx = x + dx, nz = z + dz;
         let nTopA, nTopB; // neighbor heights along shared edge (two ends)
         let myA, myB;
-        if (!this.inb(nx, nz)) { nTopA = nTopB = -1.5; }
+        if (!this.inb(nx, nz)) { nTopA = nTopB = Math.min(this.edge(nx, nz).h, this.h[i] - this.drop[i]); }
         else {
           const ni = this.i(nx, nz);
           if (this.block[ni] > 0) continue;
@@ -296,6 +348,33 @@ export class World {
           const A1 = Math.max(aHi, aLo), B1 = Math.max(bHi, bLo);
           quad([[pA[0], aLo, pA[1]], [pB[0], bLo, pB[1]], [pB[0], B1, pB[1]], [pA[0], A1, pA[1]]], n,
             [[t.u0, vv(aLo)], [t.u1, vv(bLo)], [t.u1, vv(B1)], [t.u0, vv(A1)]], [aoY(aLo), aoY(bLo), aoY(B1), aoY(A1)]);
+        }
+      }
+    }
+    // ---- margin ring outside the playable area
+    const M = World.MARGIN;
+    const innerTop = (x, z, dx, dz) => { const i = this.i(x, z); return this.h[i] + this.block[i] - (dz === -1 ? this.drop[i] : dz === 1 ? 0 : this.drop[i] * 0.5); };
+    for (let z = -M; z < H + M; z++) for (let x = -M; x < W + M; x++) {
+      if (this.inb(x, z)) continue;
+      const e = this.edge(x, z), s = SURF[e.s] || SURF.grass, y = e.h;
+      const fog = e.d > M - 3 ? 0.8 : 1;
+      const msh = (cx, cz) => { for (const [ax, az] of [[cx - 1, cz - 1], [cx, cz - 1], [cx - 1, cz], [cx, cz]]) { if (!(this.inb(ax, az) ? this.surf[this.i(ax, az)] === 'water' : this.edge(ax, az).water)) return 2; } return 1; };
+      quad([[x, y, z + 1], [x + 1, y, z + 1], [x + 1, y, z], [x, y, z]], [0, 1, 0], uvFull(T(tileVariant(s.top, x, z))), s.water ? [msh(x, z + 1), msh(x + 1, z + 1), msh(x + 1, z), msh(x, z)] : [fog, fog, fog, fog], s.water ? 1 : 0);
+      for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        const nx = x + dx, nz = z + dz;
+        if (nx < -M || nz < -M || nx >= W + M || nz >= H + M) continue;
+        const ny = this.inb(nx, nz) ? innerTop(nx, nz, dx, dz) : this.edge(nx, nz).h;
+        if (ny >= y - 0.01) continue;
+        let pA, pB, n;
+        if (dz === 1) { pA = [x, z + 1]; pB = [x + 1, z + 1]; n = [0, 0, 1]; }
+        else if (dz === -1) { pA = [x + 1, z]; pB = [x, z]; n = [0, 0, -1]; }
+        else if (dx === 1) { pA = [x + 1, z + 1]; pB = [x + 1, z]; n = [1, 0, 0]; }
+        else { pA = [x, z]; pB = [x, z + 1]; n = [-1, 0, 0]; }
+        for (let k = Math.floor(ny + 1e-3); k < y - 1e-3; k++) {
+          const lo = Math.max(k, ny), hi = Math.min(k + 1, y), t = T(tileVariant(hi >= y - 1e-3 ? s.lip : s.side, x + k, z));
+          const vv = (yy) => t.v0 + (t.v1 - t.v0) * (1 - (yy - k));
+          const a0 = 0.55 + 0.45 * clamp((lo - ny) / 1.2, 0, 1), a1 = 0.55 + 0.45 * clamp((hi - ny) / 1.2, 0, 1);
+          quad([[pA[0], lo, pA[1]], [pB[0], lo, pB[1]], [pB[0], hi, pB[1]], [pA[0], hi, pA[1]]], n, [[t.u0, vv(lo)], [t.u1, vv(lo)], [t.u1, vv(hi)], [t.u0, vv(hi)]], [a0, a0, a1, a1]);
         }
       }
     }

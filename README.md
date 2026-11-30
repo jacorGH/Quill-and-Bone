@@ -45,6 +45,17 @@ Each region has its own fire to rest at. Plants you've gathered stay gathered un
 11. **Storm Aerie.** **The Storm Eagle** swoops, calls down lightning and fires feather volleys. After each swoop she has to land, and that's your melee window. She gives you **Storm Call** (lightning on every nearby foe), and her plume lets Flint carve the **Storm Bow**, which shoots three quills at once.
 12. The slice ends when you have all four powers and have opened the alcove chest.
 
+## New in v0.5
+- **Run:** tap **Run** to sprint at 1.6× speed. The ring around the button (and a small wheel beside Quill) is your stamina. Sprinting ends when you tap Run again, stop moving, strike or dash. Run dry and you're *Winded* until the wheel refills a third of the way. Keyboard **R**, gamepad **LB / L3**. Companions speed up to keep pace.
+- **Open edges:** every region now carries on past its playable edge. Roads and rivers run out of sight, and wooded hills rise behind the tree line, so there's no empty sky at the borders. Exits show a road sign (▲ The Ashwood) as you approach.
+- **No more sprite popping:** each upright sprite now takes the depth of its feet, so trees, people and props layer like a painted diorama instead of slicing into each other.
+- **The Sky Terraces far bank:** the Skyfall river now winds, opens into a lily pool at the bottom and has a plank bridge on each terrace. Across it:
+  - **Fisher's Rest:** Heron, a canoe, and a drying rack.
+  - **Mistfall:** a chest hidden in the spray, with a Heart Root inside.
+  - **Hawk Roost:** an old lookout with amber, rime and a new buried cache (11 total).
+- **Livelier water:** foam laps at the banks and current streaks drift across the water. Lily pads float, reeds line the shores, ripples ring river rocks, the surface glints, and fish leap with a splash.
+- **Easier alchemy:** in the Alchemy ring, tapping a formula (or **Set on flask**) puts it on your flask button and leaves the ring open. Casting from the ring is the separate, smaller **Cast now** button.
+
 ## New in v0.4
 - **Battle music:** a war-drum skirmish theme kicks in when foes start hunting you and fades back to the area theme a few seconds after the fight. Spirit-beasts keep their own theme, and a victory theme plays after each one.
 - **Combos & juice:** tap Strike again as a swing ends to chain a **3-hit combo**. Hits 2 and 3 keep half your gauge, and the third is a heavy **finisher** (×1.45 damage, big knockback, hit-stop, camera punch). A **HITS counter** tracks your chain; every 10 hits refills some Spirit. Phones that support it vibrate on finishers and when you're struck (Ring → Options → ≈).

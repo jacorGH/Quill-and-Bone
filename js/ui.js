@@ -1,6 +1,7 @@
 // DOM UI: HUD, toasts, dialog, Secret of Evermore–style ring menu, carving stump, overlay numbers, banners.
 import { icons } from './art.js';
 import { REGIONS } from './regions.js';
+import { clamp } from './math.js';
 import { ITEMS, FORMULAS, WEAPONS, RECIPES, IMBUES, POWERS, ELEMENTS, LABELS, TRADES } from './data.js';
 
 const $ = (s) => document.querySelector(s);
@@ -24,6 +25,7 @@ export class UI {
     $('#ringL').onclick = () => this.rotate(-1);
     $('#ringR').onclick = () => this.rotate(1);
     $('#ringAction').onclick = () => this.ringActionFn?.();
+    $('#ringAction2').onclick = () => this.ringAction2Fn?.();
     this.ringEl.addEventListener('pointerdown', (e) => { this.swipe = { x: e.clientX, y: e.clientY, bg: e.target === this.ringEl }; });
     this.ringEl.addEventListener('pointerup', (e) => {
       if (!this.swipe || this.g.input.twoFingerActive) { this.swipe = null; return; }
@@ -57,6 +59,8 @@ export class UI {
     }
   }
   updateHud() {
+    { const h = this.g.hero, b = this.btnR || (this.btnR = document.getElementById('btnR'));
+      if (h && b) { const pc = Math.round((h.stam / h.maxStam) * 100); if (pc !== this.lastSta) { this.lastSta = pc; b.style.setProperty('--sta', pc + '%'); } b.classList.toggle('on', !!h.sprint); b.classList.toggle('winded', !!h.stamLock); } }
     const g = this.g, s = g.state, h = g.hero;
     for (const m of g.party) {
       if (!m.card) continue;
@@ -228,14 +232,18 @@ export class UI {
   }
   refreshInfo() {
     const g = this.g, s = g.state, cat = this.cats[this.ringCat], items = this.items, it = items[this.sel];
-    const info = $('#ringInfo'), act = $('#ringAction'); this.ringActionFn = null; act.style.display = 'none';
+    const info = $('#ringInfo'), act = $('#ringAction'), act2 = $('#ringAction2'); this.ringActionFn = null; this.ringAction2Fn = null; act.style.display = 'none'; act2.style.display = 'none'; act.classList.remove('done');
     let name = '', desc = '', extra = '';
     if (!it) { name = 'Empty'; desc = cat === 'Pouch' ? 'Gather medicine plants and what the hunt gives.' : ''; }
     else if (cat === 'Alchemy') {
       const f = FORMULAS[it.id], st = s.formulas[it.id];
       name = `${f.name} <small>Lv${st.lvl}</small>`; desc = f.desc; extra = costHtml(f.cost, s.inv);
-      act.style.display = ''; act.textContent = 'Cast';
-      this.ringActionFn = () => { s.quick = it.id; this.closeRing(); g.castFormula(it.id); };
+      // tapping the formula (or the main button) puts it on the flask button; casting is a separate, smaller button
+      act.style.display = '';
+      if (s.quick === it.id) { act.textContent = 'On flask \u2713'; act.classList.add('done'); this.ringActionFn = () => { g.sound.sfx('ui'); this.toast(`${f.name} is already on your flask`, it.id); }; }
+      else { act.textContent = 'Set on flask'; this.ringActionFn = () => { s.quick = it.id; g.sound.sfx('craft'); this.toast(`${f.name} set on your flask`, it.id); this.buildRing(); }; }
+      act2.style.display = 'inline-block'; act2.textContent = 'Cast now';
+      this.ringAction2Fn = () => { this.closeRing(); g.castFormula(it.id); };
     } else if (cat === 'Weapons') {
       const w = WEAPONS[it.id], im = s.imbues[it.id] || w.innate;
       name = w.name; desc = `${w.desc}<br><span class="dim">${w.ranged ? 'BOW • uses Quills' : w.type.toUpperCase()} • Power ${w.dmg}${w.ranged ? '' : ` • Reach ${w.range}`}${im ? ` • ${ELEMENTS[im].name}` : ''}</span>`;
@@ -256,7 +264,7 @@ export class UI {
         quality: ['Graphics', 'High: full shadows, depth of field and bloom. Low: best battery life.', () => { const o = ['high', 'med', 'low']; g.setSetting('quality', o[(o.indexOf(g.settings.quality) + 1) % 3]); this.buildRing(); }],
         haptics: ['Vibration', 'Short buzzes on heavy hits, finishers and when you are struck (on phones that support it).', () => { g.setSetting('haptics', g.settings.haptics === false); this.buildRing(); g.vibrate(40); }],
         ringLive: ['Ring menu: pause or live', 'Pause: the world freezes while this ring is open (classic Mana/Evermore). Live: the world keeps moving \u2014 riskier, faster.', () => { g.setSetting('ringLive', !g.settings.ringLive); this.buildRing(); }],
-        help: ['How to play', 'Left thumb: move. Strike/Shoot: attack (let the gauge fill for full power; hold to charge). Dash: dodge through foes \u2014 dodge at the last instant for a PERFECT dodge, and press Strike right after a dash for a Dash Strike. Flask: cast your quick formula. ⚡: your readied beast power (uses Spirit). Tap anything nearby to use it. Open this ring with ◈ or a two-finger drag. Spin it with ◀ ▶ or a swipe, change rings with ▲ ▼, tap outside to close.', null],
+        help: ['How to play', 'Left thumb: move. Run: tap to sprint (uses the stamina ring; tap again, stop, strike or dash to end it). Strike/Shoot: attack (tap again as a swing ends for a 3-hit combo; hold to charge). Dash: dodge through foes \u2014 dodge at the last instant for a PERFECT dodge, and press Strike right after a dash for a Dash Strike. Flask: cast your quick formula (pick it in the Alchemy ring with Set on flask). ⚡: your readied beast power (uses Spirit). Tap anything nearby to use it. Open this ring with ◈ or a two-finger drag. Spin it with ◀ ▶ or a swipe, change rings with ▲ ▼, tap outside to close.', null],
         title: ['Title screen', 'Return to the title. Progress is kept from your last rest.', () => { this.closeRing(); g.toTitle(); }],
       };
       const m = map[it.id]; name = m[0]; desc = m[1]; if (m[2]) { act.style.display = ''; act.textContent = it.id === 'title' ? 'Return' : 'Change'; this.ringActionFn = m[2]; }
@@ -418,6 +426,21 @@ export class UI {
       ctx.beginPath(); ctx.arc(x, y + b, 13 * d, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       if (it.type === 'node' && it.ready) { ctx.imageSmoothingEnabled = false; ctx.drawImage(this.iconImg(it.item), x - 9 * d, y + b - 9 * d, 18 * d, 18 * d); }
       else { ctx.fillStyle = '#2a1e2e'; ctx.font = `bold ${15 * d}px Georgia, serif`; ctx.textBaseline = 'middle'; ctx.fillText(it.type === 'npc' ? '…' : '!', x, y + b + d); ctx.textBaseline = 'alphabetic'; }
+    }
+    // road signs at region exits
+    for (const ex of g.world.exits) {
+      const cx = (ex.x0 + ex.x1) / 2, cz = (ex.z0 + ex.z1) / 2, dd = Math.hypot(cx - hero.x, cz - hero.z);
+      if (dd > 9 || g.activeBoss) continue;
+      const W0 = g.world.W, H0 = g.world.H, arrow = cz < 1.5 ? '\u25B2' : cz > H0 - 1.5 ? '\u25BC' : cx < 1.5 ? '\u25C0' : '\u25B6';
+      const lx = clamp(cx, 2.5, W0 - 2.5), lz = clamp(cz, 2.2, H0 - 1.2), [x, y] = P(lx, g.world.groundAt(lx, lz) + 1.4, lz);
+      const al = clamp((9 - dd) / 3, 0, 1) * (g.ambush ? 0.35 : 1);
+      this.text(`${arrow} ${g.regionName(ex.to)}`, x, y, 13 * d, g.ambush ? '#c08070' : '#f4e2b0', al);
+    }
+    // stamina wheel beside Quill while it's not full
+    if (hero.stam < hero.maxStam - 0.5 && !this.modal) {
+      const [sx, sy] = P(hero.x, hero.y + 1.9, hero.z), k = hero.stam / hero.maxStam, rr = 9 * d, cx = sx + 22 * d, cy = sy;
+      ctx.globalAlpha = 0.9; ctx.lineWidth = 4 * d; ctx.strokeStyle = 'rgba(20,14,24,.7)'; ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = hero.stamLock ? '#e07a4a' : k < 0.3 ? '#e8c050' : '#9ee07a'; ctx.beginPath(); ctx.arc(cx, cy, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke(); ctx.globalAlpha = 1;
     }
     // combo counter
     if (g.hitCount >= 2 && g.hitT > 0) {

@@ -86,7 +86,7 @@ export class Hero extends Ent {
   constructor(g, x, z) {
     super(g, x, z);
     this.sprite = 'quill'; this.name = 'Quill'; this.party = true; this.r = 0.3;
-    this.maxHp = this.hp = 80; this.speed = 3.7; this.gauge = 1; this.charge = 0; this.sp = 100; this.maxSp = 100;
+    this.maxHp = this.hp = 80; this.speed = 3.7; this.stam = this.maxStam = 100; this.sprint = false; this.stamLock = false; this.stamWait = 0; this.stillT = 0; this.gauge = 1; this.charge = 0; this.sp = 100; this.maxSp = 100;
     this.act = null; this.actT = 0; this.dashCd = 0; this.powerCd = 0; this.trail = []; this.trailT = 0; this.hitSet = new Set();
   }
   get weapon() { return WEAPONS[this.g.state.equipped]; }
@@ -110,13 +110,33 @@ export class Hero extends Ent {
         const it = g.nearInteract;
         if (it && !g.enemyNear(this, 2.2)) { g.doInteract(it); inp.btn.attack.pressed = false; }
         else this.startAttack();
-      } else if (inp.btn.dash.pressed && this.dashCd <= 0) this.startDash();
+      } else if (inp.btn.dash.pressed && this.dashCd <= 0) { this.sprint = false; this.startDash(); }
       else if (inp.btn.power.pressed) g.usePower();
       else if (inp.btn.cast.pressed) g.castQuick();
     }
+    // ---- sprint (toggle): drains stamina while moving, ends when you stop, strike, dash or run dry
+    if (inp.btn.run.pressed) {
+      inp.btn.run.pressed = false;
+      if (this.sprint) this.sprint = false;
+      else if (this.stamLock) { g.sound.sfx('deny'); g.floater(this.x, this.y + 2.1, this.z, 'Winded', '#d8c890'); }
+      else { this.sprint = true; this.stillT = 0; g.sound.sfx('dash', 0.4); }
+    }
+    if (this.act && this.act !== 'charge') this.sprint = false;
+    const running = this.sprint && moving && !this.act;
+    if (this.sprint && !moving) { this.stillT += dt; if (this.stillT > 0.6) this.sprint = false; } else this.stillT = 0;
+    if (running) {
+      this.stam -= dt * 20; this.stamWait = 0.8;
+      if (this.stam <= 0) { this.stam = 0; this.sprint = false; this.stamLock = true; g.floater(this.x, this.y + 2.1, this.z, 'Winded', '#d8c890'); g.sound.sfx('hurt', 0.4); }
+      this.dustT = (this.dustT || 0) - dt; if (this.dustT <= 0) { this.dustT = 0.1; g.fx.dust(this.x - mx * 0.3, this.y, this.z - mz * 0.3); }
+    } else {
+      this.stamWait -= dt;
+      if (this.stamWait <= 0) this.stam = Math.min(this.maxStam, this.stam + dt * (moving ? 22 : 34));
+      if (this.stamLock && this.stam >= 35) this.stamLock = false;
+    }
+    this.running = running;
     if (!this.act || this.act === 'charge') {
-      const sp = this.speed * (this.st.chill > 0 ? 0.6 : 1) * (this.act === 'charge' ? 0.55 : 1);
-      if (moving) { this.face(mx, mz); const ok = this.move(mx * sp * dt, mz * sp * dt); this.unstick(dt, !ok); this.anim = 'walk'; }
+      const sp = this.speed * (this.st.chill > 0 ? 0.6 : 1) * (this.act === 'charge' ? 0.55 : 1) * (running ? 1.6 : 1);
+      if (moving) { this.face(mx, mz); const ok = this.move(mx * sp * dt, mz * sp * dt); this.unstick(dt, !ok); this.anim = 'walk'; if (running) this.animT += dt * 0.6; }
       else { this.anim = 'idle'; this.stuckT = 0; }
       if (this.act === 'charge') this.anim = moving ? 'walk' : 'attack';
     }
@@ -361,7 +381,7 @@ export class Companion extends Ent {
     const tr = P.trail, idx = Math.max(0, tr.length - 1 - this.slot / 2.5);
     const p = tr[Math.floor(idx)] || P;
     const d = Math.hypot(p.x - this.x, p.z - this.z);
-    if (d > 0.45 && dP > 1.3) { this.goTo(p.x, p.z, dt, d > 3 ? 1.25 : 1); this.idleT = 0; }
+    if (d > 0.45 && dP > 1.3) { this.goTo(p.x, p.z, dt, p.running && d > 1.8 ? 1.75 : d > 3 ? 1.25 : 1); this.idleT = 0; }
     else {
       this.anim = 'idle'; this.idleT += dt;
       if (this.kind === 'bone' && this.idleT > 7 && Math.random() < dt * 0.2) { this.idleT = 0; g.boneDig(this); }

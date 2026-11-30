@@ -13,7 +13,7 @@ import { clamp, rand, lerp } from './math.js';
 
 const SAVE_KEY = 'qab_save_v3', SET_KEY = 'qab_settings_v1';
 const CAMPS = { village: ['village', 25.5, 24.4], ashwood: ['ashwood', 40.5, 60.2], cliffs: ['cliffs', 22, 44.2], hornhill: ['hornhill', 30.5, 30.4], terraces: ['terraces', 10, 27.8] };
-const TOTAL_CACHES = 10;
+const TOTAL_CACHES = 11;
 const BOSSES = { quillking: QuillKing, thunderhide: Thunderhide, cindermaw: Cindermaw, stormEagle: StormEagle };
 
 export class Game {
@@ -91,7 +91,32 @@ export class Game {
     this.transit = { t: 0, e };
     this.sound.sfx('dash', 0.5);
   }
-  rebuildStatic() { const w = this.world; this.R.setStatic((b) => { for (const d of w.decor) b.push(frames[d.frame], d.x, d.y, d.z, { s: d.s, flip: d.flip }); }); }
+  rebuildStatic() {
+    const w = this.world;
+    this.R.setStatic((b) => { for (const d of w.decor) b.push(frames[d.frame], d.x, d.y, d.z, d.flat ? { s: d.s, flip: d.flip, flat: 1, ay: 0.5 } : { s: d.s, flip: d.flip }); });
+    // water tiles near the camera get glints, ripples round rocks and the odd leaping fish
+    this.waterTiles = [];
+    for (let z = 0; z < w.H; z++) for (let x = 0; x < w.W; x++) { const i = w.i(x, z); if (w.surf[i] === 'water' && !w.block[i]) this.waterTiles.push([x, z, w.h[i]]); }
+    this.fishT = 2;
+  }
+  waterLife(dt) {
+    const wt = this.waterTiles; if (!wt || !wt.length) return;
+    const c = this.R.cam, near = (p) => Math.abs(p[0] - c.x) < 13 && Math.abs(p[1] - c.z) < 10;
+    for (let k = 0; k < 3; k++) { const p = wt[Math.floor(Math.random() * wt.length)]; if (near(p) && Math.random() < dt * 30) this.fx.add({ x: p[0] + Math.random(), y: p[2] + 0.05, z: p[1] + Math.random(), life: rand(0.3, 0.7), frame: 'spark', s: rand(0.25, 0.45), col: [1, 1, 0.92, 0.9], em: 1 }); }
+    for (const r of this.world.rocksInWater) if (Math.random() < dt * 0.9 && Math.abs(r.x - c.x) < 14 && Math.abs(r.z - c.z) < 11) this.fx.add({ x: r.x, y: r.y + 0.02, z: r.z, frame: 'ring', flat: true, life: 1.1, s: 0.35, s1: 0.9, col: [0.85, 0.95, 1, 0.45], mode: 'alpha' });
+    this.fishT -= dt;
+    if (this.fishT <= 0) {
+      this.fishT = rand(2.5, 6);
+      const w = this.world, cand = wt.filter((p) => near(p) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => w.inb(p[0] + dx, p[1] + dz) && w.surf[w.i(p[0] + dx, p[1] + dz)] === 'water'));
+      if (cand.length) {
+        const p = cand[Math.floor(Math.random() * cand.length)], x = p[0] + 0.5, z = p[1] + 0.5, y = p[2], dir = Math.random() < 0.5 ? -1 : 1;
+        this.fx.add({ x, y, z, vx: dir * 1.3, vy: 3.6, grav: 9, life: 0.8, frame: 'fish', mode: 'cut', em: 0.3, s: 0.9, flip: dir > 0, vr: dir * 3.5, rot: -dir * 0.9, floor: y - 1, fade: false });
+        const splash = (sx, d) => { this.fx.add({ x: sx, y: y + 0.02, z, frame: 'ring', flat: true, life: 0.7, s: 0.3, s1: 1.1, col: [0.9, 0.97, 1, 0.7], mode: 'alpha' }); for (let i = 0; i < 6; i++) this.fx.add({ x: sx, y: y + 0.05, z, vx: rand(-0.8, 0.8), vy: rand(1.2, 2.4), vz: rand(-0.3, 0.3), grav: 9, life: rand(0.3, 0.5), frame: 'spark', s: 0.3, col: [0.85, 0.95, 1, 0.9], mode: 'alpha' }); };
+        splash(x, 0); setTimeout(() => this.world === w && splash(x + dir * 1.05, 0), 700);
+        if (Math.hypot(x - this.hero.x, z - this.hero.z) < 9) this.sound.sfx('splash', 0.4);
+      }
+    }
+  }
   spawnEnemies() {
     this.enemies = []; this.bosses = []; this.activeBoss = null; this.world.gateClosed = false;
     this.world.dyn.fill(0); this.ambush = null;
@@ -735,6 +760,7 @@ export class Game {
       this.sound.sfx('ui'); return ui.openTrade();
     }
     const lines = {
+      fisher: ['Heron: Three falls, three bridges. My grandfather built the first one from a single cedar.', 'Heron: Something leaps in the pool at dusk. Too quick for my spear, too quick for your quills.', 'Heron: The spray at Mistfall hides a hollow. The river spirits keep a chest there for whoever is brave enough to get wet.', 'Heron: Stonebacks sun themselves on this bank. Blunt weapons crack their shells.'],
       kid: ['Pip: Did you see the watchtower? I climbed it once! Then I got in trouble.', 'Pip: The waterfall goes down three steps, like stairs for a giant!'],
       villager: ['Fern: The creek’s been warm all week. Warm! This late in the year!', 'Fern: Red creek clay is good for Hardball, if you know the recipe.', 'Fern: Fallen logs in the Ashwood are full of shed quills. Porcupines rub against them.'],
       villager2: ['Otter: I saw a wisp near the cliff houses. Fire went right through it. Flint says frost does the trick.', 'Otter: Rest at a fire and the plants grow back. Grandmother says the land is generous if you are.'],
@@ -804,7 +830,7 @@ export class Game {
     ui.tick(dt);
     this.R.post.fade = Math.min(1, this.R.post.fade + dt * 1.5);
     this.R.post.flash[3] = Math.max(0, this.R.post.flash[3] - dt * 1.5);
-    if (this.mode === 'title') { const c = this.R.cam; c.x = 25.5 + Math.sin(this.time * 0.07) * 6; c.z = 27 + Math.sin(this.time * 0.05) * 4; c.y = 0; this.ambient(dt); this.fx.update(dt); inp.endFrame(); return; }
+    if (this.mode === 'title') { const c = this.R.cam; c.x = 25.5 + Math.sin(this.time * 0.07) * 6; c.z = 27 + Math.sin(this.time * 0.05) * 4; c.y = 0; this.ambient(dt); this.waterLife(dt); this.fx.update(dt); inp.endFrame(); return; }
     if (inp.btn.menu.pressed && !ui.lines && !ui.forgeOpen && !ui.cinematic) { if (ui.ringOpen) ui.closeRing(); else ui.openRing(); }
     const ringLive = ui.ringOpen && this.settings.ringLive && !ui.lines && !ui.forgeOpen && !ui.cinematic;
     if (ui.modal && !ringLive) { inp.endFrame(); return; }
@@ -857,7 +883,7 @@ export class Game {
     this.pickups = this.pickups.filter((p) => !p.dead);
     for (const f of this.floaters) f.t += dt;
     this.floaters = this.floaters.filter((f) => f.t < f.life);
-    this.fx.update(dt);
+    this.waterLife(dt); this.fx.update(dt);
     // spirit-beast engagement
     for (const b of this.bosses) {
       if (b.dead) continue;

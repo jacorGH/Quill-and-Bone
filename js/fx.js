@@ -31,7 +31,7 @@ export class FX {
       const a = p.fade ? p.col[3] * (1 - k) : p.col[3];
       const col = [p.col[0], p.col[1], p.col[2], a];
       const batch = p.mode === 'add' ? R.add : p.mode === 'alpha' ? R.alpha : R.cut;
-      batch.push(frames[p.frame], p.x, p.y, p.z, { s, col, rot: p.rot, flat: p.flat, ax: p.ax, ay: p.ay, em: 1, noShadow: true });
+      batch.push(frames[p.frame], p.x, p.y, p.z, { s, col, rot: p.rot, flat: p.flat, ax: p.ax, ay: p.ay, em: p.em ?? 1, noShadow: true, flip: p.flip });
     }
   }
   activeLights() { return this.lights.map((l) => ({ ...l, i: l.i * (1 - l.t / l.life) })); }

@@ -3,7 +3,7 @@ export class Input {
   constructor(root) {
     this.mx = 0; this.mz = 0;
     this.btn = {};
-    for (const k of ['attack', 'dash', 'cast', 'power', 'menu', 'confirm', 'back']) this.btn[k] = { down: false, pressed: false, released: false, t: 0 };
+    for (const k of ['attack', 'dash', 'cast', 'power', 'menu', 'confirm', 'back', 'run']) this.btn[k] = { down: false, pressed: false, released: false, t: 0 };
     this.keys = new Set();
     this.stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
     this.base = document.getElementById('stickBase'); this.knob = document.getElementById('stickKnob');
@@ -97,7 +97,7 @@ export class Input {
     if (gp) {
       const ax = gp.axes[0] || 0, az = gp.axes[1] || 0;
       if (Math.hypot(ax, az) > 0.2) { x += ax; z += az; }
-      const map = { 0: 'attack', 1: 'dash', 2: 'cast', 3: 'power', 9: 'menu', 8: 'back' };
+      const map = { 0: 'attack', 1: 'dash', 2: 'cast', 3: 'power', 9: 'menu', 8: 'back', 4: 'run', 10: 'run' };
       for (const [i, name] of Object.entries(map)) {
         const p = !!gp.buttons[i]?.pressed;
         if (p && !this.gpPrev[i]) this.press(name);
@@ -115,5 +115,5 @@ export class Input {
 }
 const KEYMAP = {
   Space: 'attack', KeyJ: 'attack', KeyK: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', KeyL: 'cast', KeyQ: 'cast',
-  KeyI: 'power', KeyF: 'power', Tab: 'menu', KeyE: 'menu', Escape: 'back', Enter: 'confirm',
+  KeyI: 'power', KeyF: 'power', KeyR: 'run', Tab: 'menu', KeyE: 'menu', Escape: 'back', Enter: 'confirm',
 };

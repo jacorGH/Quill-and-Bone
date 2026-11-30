@@ -75,6 +75,7 @@ export class Sound {
       case 'break': this.noise(t, 0.9, 0.7, 'lowpass', 1200, 60, 0.6); this.osc('sine', 70, 30, t, 0.7, 0.5); break;
       case 'roar': this.osc('sawtooth', 95, 55, t, 1.1, 0.25, null, 0.1); this.noise(t, 1.1, 0.35, 'bandpass', 500, 180, 2); break;
       case 'bite': this.noise(t, 0.08, 0.4, 'bandpass', 1800, 900, 3); this.osc('square', 220, 120, t, 0.08, 0.12); break;
+      case 'splash': this.noise(t, 0.3, 0.3 * v, 'bandpass', 1400, 500, 0.9); this.osc('sine', 900, 300, t, 0.08, 0.05 * v); break;
       case 'bark': this.osc('square', 500, 300, t, 0.08, 0.15); this.osc('square', 520, 320, t + 0.12, 0.08, 0.15); break;
       case 'open': [0, 4, 7, 11, 14].forEach((n, i) => this.osc('triangle', NOTE(67 + n), NOTE(67 + n), t + i * 0.06, 0.6, 0.12)); break;
       case 'level': [0, 4, 7, 12, 16].forEach((n, i) => this.osc('square', NOTE(72 + n), NOTE(72 + n), t + i * 0.08, 0.25, 0.07)); break;

@@ -46,14 +46,22 @@ void main(){
   vec3 base = texture(uTex, vUV).rgb; vec3 n = normalize(vN);
   bool water = vKind > 0.5 && vKind < 1.5, fall = vKind > 1.5 && vKind < 2.5;
   if (fall) { float st = fract(vPos.y * 1.3 + uTime * 2.4 + sin(vPos.x * 9.0) * 0.35); float st2 = fract(vPos.y * 2.7 + uTime * 3.1 + vPos.x * 3.0); base = mix(vec3(0.42, 0.68, 0.88), vec3(0.95, 1.0, 1.0), max(smoothstep(0.55, 0.95, st), smoothstep(0.8, 1.0, st2) * 0.7)); }
+  float ao = vAO;
   if (water) {
+    float shore = clamp(vAO - 1.0, 0.0, 1.0); ao = 1.0;
     float w = sin(vPos.x * 2.3 + uTime * 1.5) * sin(vPos.z * 3.1 - uTime * 1.1) + sin((vPos.x + vPos.z) * 4.0 + uTime * 2.2) * 0.4;
+    base = mix(base * 0.82, vec3(0.42, 0.7, 0.74), shore * 0.3);
     base = mix(base, vec3(0.55, 0.78, 0.9), smoothstep(0.7, 1.2, w) * 0.55);
+    // drifting current streaks + lapping foam along the banks
+    float st = smoothstep(0.93, 1.0, sin(vPos.x * 1.7 + vPos.z * 0.6 + uTime * 1.6) * sin(vPos.z * 2.9 - uTime * 0.9 + vPos.x * 0.4));
+    base = mix(base, vec3(0.85, 0.95, 1.0), st * 0.5);
+    float lap = 0.5 + 0.5 * sin(shore * 10.0 - uTime * 2.6 + vPos.x * 1.3 + vPos.z * 1.1);
+    base = mix(base, vec3(0.95, 0.98, 1.0), smoothstep(0.8, 1.0, shore) * (0.2 + 0.45 * smoothstep(0.55, 0.95, lap)));
     n = normalize(vec3(sin(vPos.x * 5.0 + uTime) * 0.08, 1.0, cos(vPos.z * 4.0 + uTime * 1.3) * 0.08));
   }
   float sh = shadowAt(vLight);
   float ndl = max(dot(n, -uSunDir), 0.0);
-  vec3 light = uAmb * vAO + uSunCol * ndl * sh * mix(0.55, 1.0, vAO) + pointLights(vPos, n, 0.0) * mix(0.7, 1.0, vAO);
+  vec3 light = uAmb * ao + uSunCol * ndl * sh * mix(0.55, 1.0, ao) + pointLights(vPos, n, 0.0) * mix(0.7, 1.0, ao);
   vec3 c = base * light;
   if (water) { vec3 v = normalize(uCam - vPos); c += uSunCol * pow(max(dot(reflect(uSunDir, n), v), 0.0), 40.0) * 0.6 * sh; }
   if (fall) c = c * 0.75 + base * 0.35;
@@ -62,7 +70,7 @@ void main(){
 
 const SPR_VS = `#version 300 es
 layout(location=0) in vec3 aBase; layout(location=1) in vec2 aOff; layout(location=2) in vec2 aUV; layout(location=3) in vec4 aCol; layout(location=4) in vec4 aPar;
-uniform mat4 uVP; uniform mat4 uLightVP; uniform vec3 uUp; uniform float uShadowPass;
+uniform mat4 uVP; uniform mat4 uLightVP; uniform vec3 uUp; uniform float uShadowPass; uniform vec3 uCam;
 out vec3 vPos; out vec2 vUV; out vec4 vCol; out vec4 vPar; out vec4 vLight;
 void main(){
   vec3 up = aPar.y > 0.5 ? vec3(0.0, 0.0, -1.0) : uUp;
@@ -71,6 +79,12 @@ void main(){
   vPos = p; vUV = aUV; vCol = aCol; vPar = aPar;
   vLight = uLightVP * vec4(p + vec3(0.0, 0.0, 0.08), 1.0);
   gl_Position = uVP * vec4(p, 1.0);
+  // HD-2D layering: an upright sprite takes the depth of its foot (nudged toward the camera), so leaned
+  // billboards never slice into each other. Nearer feet draw on top, like a painter's diorama.
+  if (uShadowPass < 0.5 && aPar.y < 0.5) {
+    vec4 a = uVP * vec4(aBase + normalize(uCam - aBase) * 0.35, 1.0);
+    if (a.w > 0.01) gl_Position.z = clamp(a.z / a.w, -1.0, 1.0) * gl_Position.w;
+  }
   if (uShadowPass > 0.5 && (aPar.y > 0.5 || aPar.w > 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 const SPR_FS = `#version 300 es
@@ -299,9 +313,10 @@ export class Renderer {
     // scene
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.scene.fb); gl.viewport(0, 0, this.w, this.h);
     const f = this.env.fog; gl.clearColor(f[0] * 0.55, f[1] * 0.5, f[2] * 0.55, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
     gl.useProgram(this.world.p); this.setCommon(this.world, true);
     gl.bindVertexArray(this.wvao); gl.drawElements(gl.TRIANGLES, this.wcount, gl.UNSIGNED_INT, 0);
+    gl.depthFunc(gl.LEQUAL);
     gl.useProgram(this.spr.p); this.setCommon(this.spr, false); gl.uniform1f(this.spr.u.uShadowPass, 0); gl.uniform3fv(this.spr.u.uUp, UP);
     gl.uniform1i(this.spr.u.uMode, 0);
     gl.uniform4fv(this.spr.u.uOcc, this.occ ? [this.occ[0], this.occ[1], this.occ[2], this.occ[3]] : [0, 0, 0, 0]); this.stat?.draw();
@@ -309,7 +324,7 @@ export class Renderer {
     gl.enable(gl.BLEND); gl.depthMask(false);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1i(this.spr.u.uMode, 1); this.alpha.draw();
     gl.blendFunc(gl.ONE, gl.ONE); gl.uniform1i(this.spr.u.uMode, 2); this.add.draw();
-    gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS);
     // post
     const q = this.quality;
     this.fsPass(this.down, this.half, (u) => { this.bindTex(0, this.scene.tex, u.uSrc); gl.uniform2f(u.uTexel, 1 / this.w, 1 / this.h); });

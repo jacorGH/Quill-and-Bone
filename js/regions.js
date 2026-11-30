@@ -14,7 +14,7 @@ const ellipse = (x, z, cx, cz, rx, rz) => Math.hypot((x + 0.5 - cx) / rx, (z + 0
 export const REGIONS = {
   // ------------------------------------------------------------------ EMBER CREEK
   village: {
-    id: 'village', name: 'Ember Creek', W: 52, H: 44, seed: 11, env: ENV.camp, music: 'village',
+    id: 'village', name: 'Ember Creek', W: 52, H: 44, seed: 11, marginTrees: ['pine', 'green', 'green', 'ash'], env: ENV.camp, music: 'village',
     build(t) {
       const { R, W, H } = t;
       for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) t.set(x, z, R() < 0.15 ? 'grass2' : 'grass', 0);
@@ -55,7 +55,7 @@ export const REGIONS = {
 
   // ------------------------------------------------------------------ THE ASHWOOD
   ashwood: {
-    id: 'ashwood', name: 'The Ashwood', W: 72, H: 64, seed: 22, env: ENV.ash, music: 'wild',
+    id: 'ashwood', name: 'The Ashwood', W: 72, H: 64, seed: 22, wild: 'ashgrass', marginTrees: ['ash', 'ash', 'pine', 'dead'], env: ENV.ash, music: 'wild',
     build(t) {
       const { R, W, H, w } = t;
       for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) t.set(x, z, R() < 0.12 ? 'ashgrass2' : R() < 0.07 ? 'ash' : 'ashgrass', 0);
@@ -118,7 +118,7 @@ export const REGIONS = {
 
   // ------------------------------------------------------------------ CLIFF HOUSES OF THE OLD ONES
   cliffs: {
-    id: 'cliffs', name: 'Cliff Houses of the Old Ones', W: 56, H: 50, seed: 33, env: ENV.ruins, music: 'ruins',
+    id: 'cliffs', name: 'Cliff Houses of the Old Ones', W: 56, H: 50, seed: 33, wild: 'ashgrass', marginTrees: ['dead', 'pine', 'ash', 'dead'], env: ENV.ruins, music: 'ruins',
     build(t) {
       const { R, W, H, w } = t;
       for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) t.set(x, z, R() < 0.3 ? 'stone2' : 'stone', 0);
@@ -163,7 +163,7 @@ export const REGIONS = {
 
   // ------------------------------------------------------------------ HORNHILL
   hornhill: {
-    id: 'hornhill', name: 'Hornhill', W: 60, H: 48, seed: 44, env: ENV.hill, music: 'village',
+    id: 'hornhill', name: 'Hornhill', W: 60, H: 48, seed: 44, marginTrees: ['pine', 'green', 'green'], env: ENV.hill, music: 'village',
     build(t) {
       const { R, W, H } = t;
       for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) t.set(x, z, R() < 0.16 ? 'grass2' : 'grass', 0);
@@ -198,7 +198,7 @@ export const REGIONS = {
 
   // ------------------------------------------------------------------ THE SKY TERRACES & STORM AERIE
   terraces: {
-    id: 'terraces', name: 'The Sky Terraces', W: 56, H: 66, seed: 55, env: ENV.sky, music: 'wild',
+    id: 'terraces', name: 'The Sky Terraces', W: 66, H: 66, seed: 55, marginTrees: ['pine', 'pine', 'green'], env: ENV.sky, music: 'wild',
     build(t) {
       const { R, W, H, w } = t;
       for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
@@ -211,11 +211,19 @@ export const REGIONS = {
       for (let x = 0; x < W; x++) { t.blk(x, 0, 2.6, 'cliff'); t.blk(x, 1, 2.2 + (x % 3) * 0.3, 'cliff'); }
       t.exit(25, H - 0.7, 31, H, 'hornhill', 'north'); t.entry('south', 28, H - 2.6);
       t.stairs(22, 23, 50, 1); t.stairs(32, 33, 34, 2); t.stairs(26, 27, 18, 3);
-      for (let z = 0; z < H; z++) for (const x of [47, 48]) { const lv = z >= 50 ? 0 : z >= 34 ? 1 : z >= 18 ? 2 : 3; if (z > 1) t.set(x, z, 'water', lv - 0.3); }
+      const lvAt = (z) => (z >= 50 ? 0 : z >= 34 ? 1 : z >= 18 ? 2 : 3);
+      // the Skyfall river: wobbles a little on each terrace, then opens into a lily pool at the bottom
+      for (let z = 2; z < H; z++) { const wob = z >= 50 ? 0 : Math.round(Math.sin(z * 0.45) * 0.6); for (const x of [47 + (z % 18 > 2 && z % 18 < 16 ? wob : 0), 48 + (z % 18 > 2 && z % 18 < 16 ? wob : 0)]) t.set(x, z, 'water', lvAt(z) - 0.3); for (const x of [47, 48]) if (z % 16 < 3 || z >= 50) t.set(x, z, 'water', lvAt(z) - 0.3); }
+      for (let z = 52; z <= 62; z++) for (let x = 43; x <= 53; x++) { const d = Math.hypot((x + 0.5 - 48) / 5.4, (z + 0.5 - 57) / 5.2); if (d < 1) t.set(x, z, 'water', -0.3); }
+      for (const [x, z] of [[45, 56], [50, 59]]) t.set(x, z, 'grass', 0); // two little islets
+      // plank bridges, one per terrace
+      const bridge = (x0, x1, z0, z1, lv) => { for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) t.set(x, z, 'planks', lv); for (const [x, z] of [[x0, z0 - 0.15], [x1 + 1, z0 - 0.15], [x0, z1 + 1.1], [x1 + 1, z1 + 1.1]]) t.D('stakes', x, z, { s: 0.55 }); };
+      bridge(43, 53, 57, 58, 0); bridge(46, 49, 42, 43, 1); bridge(46, 49, 26, 27, 2);
+      t.path([[40, 57.5], [43, 57.5]], 2, 'dirt'); t.path([[54, 57.5], [57, 57.5]], 2, 'dirt');
       w.falls = [{ x0: 47, x1: 49, z: 18, y0: 1.7, y1: 2.7 }, { x0: 47, x1: 49, z: 34, y0: 0.7, y1: 1.7 }, { x0: 47, x1: 49, z: 50, y0: -0.3, y1: 0.7 }];
       for (const f of w.falls) for (let x = f.x0; x < f.x1; x++) w.emitters.push({ kind: 'mist', x: x + 0.5, y: f.y0 + 0.2, z: f.z + 0.3, s: 1 });
       t.path([[28, H], [28, 56], [22.5, 51]], 3, 'dirt'); t.path([[22.5, 49], [28, 42], [32.5, 35]], 3, 'dirt'); t.path([[32.5, 33], [28, 26], [26.5, 19]], 3, 'dirt');
-      for (const [x, z, h] of [[12, 44, 0.8], [38, 40, 0.6], [44, 28, 0.9], [8, 30, 0.7], [40, 56, 0.5], [10, 8, 1.2], [18, 4, 1.6], [36, 4, 1.4], [42, 14, 0.8], [6, 58, 0.6]]) t.blk(x, z, h, 'cliff');
+      for (const [x, z, h] of [[12, 44, 0.8], [38, 40, 0.6], [44, 30, 0.9], [8, 30, 0.7], [38, 54, 0.5], [10, 8, 1.2], [18, 4, 1.6], [36, 4, 1.4], [42, 14, 0.8], [6, 58, 0.6], [58, 46, 0.8], [61, 30, 1.1], [55, 21, 0.7], [62, 62, 0.6], [57, 9, 1.3]]) t.blk(x, z, h, 'cliff');
       t.campfire(10, 26, true, 'terraces');
       // Storm Aerie (summit)
       t.S('stormEagle', 25, 8); t.I('chest', 42, 4.6, { id: 'aerie', loot: { amber: 3, rime: 2, quill: 10, herb: 2 } });
@@ -230,10 +238,28 @@ export const REGIONS = {
       for (const [x, z] of [[33.2, 52.4], [25.8, 37.4], [34.6, 31.6], [24.6, 20.6]]) t.torch(x, z);
       for (const [k, x, z] of [['stoneback', 14, 58], ['stoneback', 38, 56], ['quillback', 40, 61], ['hawk', 36, 44], ['stoneback', 26, 40], ['hawk', 14, 24], ['hawk', 40, 25], ['bonewalker', 30, 22], ['hawk', 20, 30]]) t.S(k, x, z);
       t.node('amber', 6, 46); t.node('amber', 42, 40); t.node('herb', 36, 59); t.node('herb', 18, 30); t.node('rime', 8, 10); t.node('rime', 44, 11); t.node('quill', 6, 54);
-      t.node('emberMoss', 40, 21); t.node('ash', 20, 21); t.node('water', 45.6, 58); t.node('water', 45.6, 40);
+      t.node('emberMoss', 40, 21); t.node('ash', 20, 21); t.node('water', 41.6, 59.4); t.node('water', 45.6, 40);
       for (const [x, z] of [[8.6, 60.4], [42.6, 52.4], [6.4, 38.2], [40.4, 47.4], [36.4, 20.4], [4.6, 22.4]]) t.pot(x, z);
       for (let k = 0; k < 20; k++) t.tall(3 + R() * 40, 20 + R() * 44);
       t.cache('st1', 40.5, 45.5, { amber: 2, feather: 2 }); t.cache('st2', 6.5, 20.5, { rime: 2, quill: 6 });
+      // ---- the far bank
+      // Fisher's Rest (bottom): a canoe pulled up on the shore, a drying rack, and old Heron who watches the pool
+      t.D('canoe', 56.5, 61.2, { s: 1.1 }); t.solidAt(56, 61); t.D('dryingRack', 59.5, 55.2); t.solidAt(59, 55); t.D('basket', 58.2, 55.6);
+      t.I('npc', 57.5, 58.6, { id: 'fisher', sprite: 'villager2' });
+      t.node('herb', 61.5, 52.6); t.node('water', 54.6, 54.4); t.pot(60.6, 60.2); t.pot(61.4, 60.8);
+      t.label('Fisher’s Rest', 54, 50, W, H);
+      // Mistfall (middle): a hollow behind the spray with a chest the river spirits keep
+      t.I('chest', 58.5, 36.6, { id: 'mistfall', loot: { heartRoot: 1, amber: 2, rime: 2, quill: 8 } });
+      for (const [x, z] of [[56.5, 37.4], [60.6, 37.2]]) t.D('rock1', x, z, { s: 1.2 });
+      t.L(58.5, 1.8, 37, [0.6, 0.85, 1], 4.5, 0.2); w.emitters.push({ kind: 'mist', x: 52, y: 1.1, z: 35, s: 1 }, { kind: 'mist', x: 55, y: 1.1, z: 36, s: 1 });
+      t.label('Mistfall', 50, 34, W, 49.9);
+      // Hawk Roost (upper): a broken lookout among stone, good amber, and the hawks that nest there
+      t.D('watchtower', 59.5, 22.6, { s: 0.85 }); t.solidAt(59, 22);
+      t.node('amber', 54.5, 30.4); t.node('rime', 61.5, 19.4); t.pot(56.4, 31.6); t.pot(62, 27.4);
+      t.label('Hawk Roost', 50, 18, W, 33.9);
+      t.cache('st3', 61.5, 45.5, { quill: 10, berry: 2 });
+      for (const [k, x, z] of [['stoneback', 59, 52], ['quillback', 55, 45], ['stoneback', 60, 41], ['hawk', 57, 28], ['hawk', 53, 22]]) t.S(k, x, z);
+      for (let k = 0; k < 10; k++) t.tall(51 + R() * 11, 20 + R() * 44);
       t.dress({ tufts: 0.35, flowers: 0.05 });
     },
   },
