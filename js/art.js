@@ -210,11 +210,13 @@ function humanoid(o, dir, pose) {
       const back = 8 - swing, front = 10 + swing;
       b.rect(back, 21, limbW, 5 - liftR, shade(legsC, 0.75)); b.rect(back, 26 - liftR, limbW + 1, 2, shade(boots, 0.75));
       b.rect(front, 21, limbW, 5 - liftL, legsC); b.rect(front, 26 - liftL, limbW + 1, 2, boots);
+      if (o.fur) { b.rect(back, 25 - liftR, limbW + 1, 1, shade(o.fur, 0.8)); b.rect(front, 25 - liftL, limbW + 1, 1, o.fur); }
     } else {
       const lx = skel ? 7 : 7, rx = skel ? 11 : 10;
       b.rect(lx, 21, limbW, 5 - liftL, legsC); b.rect(lx, 26 - liftL - 1, limbW, 2, boots);
       b.rect(rx, 21, limbW, 5 - liftR, shade(legsC, 0.85)); b.rect(rx, 26 - liftR - 1, limbW, 2, shade(boots, 0.85));
       if (!skel) { b.set(lx, 21, shade(legsC, 1.15)); }
+      if (o.fur) { b.rect(lx, 24 - liftL, limbW, 1, o.fur); b.rect(rx, 24 - liftR, limbW, 1, shade(o.fur, 0.9)); }
     }
   };
   const drawTorso = () => {
@@ -236,8 +238,10 @@ function humanoid(o, dir, pose) {
     if (o.beads && dir !== 'up') for (let i = 1; i < w - 1; i++) b.set(x0 + i, y0 + 2, o.beads[i % o.beads.length]);
     if (o.beads && dir !== 'up') for (let i = 2; i < w - 2; i += 2) b.set(x0 + i, y0 + 3, o.beads[(i + 1) % o.beads.length]);
     if (o.fringe) for (let i = 0; i < w; i += 2) b.set(x0 + i, y0 + 8, shade(top, 1.18));
+    if (o.fur) { b.rect(x0, y0, w, 1, o.fur); if (dir !== 'up') b.set(x0 + (dir === 'side' ? w - 1 : 1), y0 + 1, o.fur); }
+    if (o.cloak && o.cloakPat && dir === 'up') for (let yy = 2; yy < 9; yy += 3) for (let i = 1; i < w; i += 2) b.set(x0 + i - (yy % 2), y0 + yy, o.cloakPat);
     if (o.quiver) {
-      const q = o.quiver, tips = (x, y) => { for (let k = 0; k < 3; k++) { b.set(x + k, y - 1 - (k % 2), '#f0e8d8'); b.set(x + k, y - 2 - (k % 2), '#1e1820'); } };
+      const q = o.quiver, tips = (x, y) => { for (let k = 0; k < 3; k++) { b.set(x + k, y - 1 - (k % 2), '#f0e8d8'); b.set(x + k, y - 2 - (k % 2), k === 1 ? '#c8302a' : '#f0e8d8'); b.set(x + k, y - 3 - (k % 2), '#c8302a'); } };
       if (dir === 'up') { b.rect(x0 + w - 4, y0 - 1, 3, 9, q); b.rect(x0 + w - 4, y0 + 2, 3, 1, '#9a3428'); tips(x0 + w - 4, y0 - 1); }
       else if (dir === 'side') { b.rect(x0 - 2, y0 - 1, 3, 8, q); tips(x0 - 2, y0 - 1); }
       else tips(x0 + w - 2, y0);
@@ -313,6 +317,13 @@ function humanoid(o, dir, pose) {
     } else if (o.hat === 'cap') {
       b.rect(5, y0, 10, 3, o.hatC); b.rect(dir === 'side' ? 11 : 4, y0 + 2, dir === 'side' ? 5 : 12, 1, shade(o.hatC, 0.7));
     }
+    if (o.spiky) { for (const [x, h] of [[5, 2], [7, 3], [9, 2], [11, 3], [13, 2]]) for (let k = 0; k < h; k++) b.set(x + (k % 2), y0 + 1 - k, k === h - 1 ? shade(hair, 1.25) : hair); }
+    if (o.ponytail) {
+      const tie = o.braidTie || '#c8302a';
+      if (dir === 'side') { b.rect(3, y0 + 3, 3, 2, hair); b.rect(2, y0 + 5, 3, 3, hair); b.rect(1, y0 + 8, 2, 3, shade(hair, 0.85)); b.rect(5, y0 + 3, 1, 2, tie); }
+      else if (dir === 'up') { b.rect(9, y0 + 9, 2, 6, hair); b.rect(9, y0 + 9, 2, 1, tie); b.rect(8, y0 + 14, 4, 2, shade(hair, 0.85)); }
+      else { b.rect(14, y0 + 2, 2, 2, hair); b.set(16, y0 + 1, hair); b.set(14, y0 + 3, tie); }
+    }
     if (o.headband) { const hy = dir === 'up' ? y0 + 5 : y0 + 4; b.rect(5, hy, 10, 1, o.headband); if (dir === 'down') b.set(10, hy, '#f0e8d8'); }
     if (o.braids) {
       const hc = hair, tie = o.braidTie || '#9a3428';
@@ -325,8 +336,8 @@ function humanoid(o, dir, pose) {
     if (o.quill && dir === 'down') qline(13, y0 + 3, 17, y0 - 3);
   };
   // cloak behind body (down/side)
-  if (o.cloak && dir === 'down') { b.rect(5, 14 + by, 10, 9, shade(o.cloak, 0.75)); }
-  if (o.cloak && dir === 'side') { b.rect(5, 13 + by, 4, 10, shade(o.cloak, 0.8)); b.rect(4, 20 + by, 2, 3, shade(o.cloak, 0.7)); }
+  if (o.cloak && dir === 'down') { b.rect(5, 14 + by, 10, 9, shade(o.cloak, 0.75)); if (o.cloakPat) { b.set(5, 21 + by, o.cloakPat); b.set(14, 21 + by, o.cloakPat); } }
+  if (o.cloak && dir === 'side') { b.rect(4, 13 + by, 5, 10, shade(o.cloak, 0.85)); b.rect(3, 19 + by, 3, 4, shade(o.cloak, 0.72)); if (o.cloakPat) { b.set(5, 16 + by, o.cloakPat); b.set(6, 19 + by, o.cloakPat); b.set(4, 21 + by, o.cloakPat); } }
   if (dir === 'side') drawArms(false);
   drawLegs();
   drawTorso();
@@ -337,7 +348,7 @@ function humanoid(o, dir, pose) {
 }
 
 function wolf(o, dir, pose) {
-  const fur = o.fur, dark = shade(fur, 0.68), light = shade(fur, 1.2), scarf = o.scarf;
+  const fur = o.fur, dark = shade(fur, 0.68), light = o.chest || shade(fur, 1.2), scarf = o.scarf, dot = (x, y) => b.set(x, y, '#f0e8d8');
   const walk = pose.walk ?? -1;
   const lift = (k) => (walk >= 0 ? ((walk + k) % 4 === 0 ? 1 : (walk + k) % 4 === 2 ? -1 : 0) : 0);
   let b;
@@ -360,7 +371,7 @@ function wolf(o, dir, pose) {
     if (pose.act === 'attack') { b.rect(26 + hx, 11 + by, 3, 1, '#c04040'); b.set(27 + hx, 10 + by, '#fff'); }
     b.rect(21 + hx, 3 + by, 2, 3, fur); b.set(21 + hx, 3 + by, dark); b.set(22 + hx, 4 + by, '#d89a9a');
     b.set(25 + hx, 7 + by, '#2a1810'); b.set(25 + hx, 6 + by, o.eye || '#e8b040');
-    if (scarf) { b.rect(19, 9 + by, 3, 6, scarf); b.set(18, 14 + by, shade(scarf, 0.8)); b.set(18, 15 + by, shade(scarf, 0.8)); }
+    if (scarf) { b.rect(19, 9 + by, 3, 6, scarf); b.set(18, 14 + by, shade(scarf, 0.8)); b.set(18, 15 + by, shade(scarf, 0.8)); dot(20, 10 + by); dot(20, 13 + by); }
   } else if (dir === 'down') {
     b = new Buf(22, 24);
     b.sell(11, 8, 6, 4.5, dark, 1.1, 0.8);
@@ -368,7 +379,7 @@ function wolf(o, dir, pose) {
     b.rect(10 + tw, 1, 2, 4, fur);
     b.rect(6, 17 + lift(0), 3, 5, fur); b.rect(13, 17 - lift(0), 3, 5, fur);
     b.rect(6, 21 + lift(0), 3, 1, '#2a2228'); b.rect(13, 21 - lift(0), 3, 1, '#2a2228');
-    if (scarf) { b.rect(6, 15, 10, 2, scarf); b.rect(13, 17, 2, 3, shade(scarf, 0.8)); }
+    if (scarf) { b.rect(6, 15, 10, 2, scarf); b.rect(9, 17, 4, 2, scarf); b.set(10, 19, scarf); dot(7, 15); dot(10, 16); dot(13, 15); dot(11, 18); }
     b.sell(11, 12, 5.2, 4.4, fur, 1.18, 0.8);
     b.rect(5, 6, 3, 4, fur); b.rect(14, 6, 3, 4, fur); b.set(6, 7, '#d89a9a'); b.set(15, 7, '#d89a9a');
     b.rect(9, 14, 4, 3, light); b.rect(10, 14, 2, 1, '#1a1418');
@@ -581,7 +592,14 @@ function shrine() {
 function pillarTop() { const b = new Buf(16, 6); return b; }
 function grave() { const b = new Buf(12, 16); b.sell(6, 6, 5, 5, '#7a7682'); b.rect(1, 6, 10, 9, '#7a7682'); b.rect(1, 13, 10, 2, '#5e5a66'); b.rect(5, 4, 2, 6, '#5a5662'); b.rect(3, 6, 6, 1, '#5a5662'); return b.outline(OUT); }
 function well() { const b = new Buf(22, 26); b.brect(1, 14, 20, 11, '#7a7682', 1.2, 0.7); b.rect(3, 14, 16, 3, '#1a2a3a'); b.rect(2, 3, 2, 12, '#5e4430'); b.rect(18, 3, 2, 12, '#5e4430'); b.rect(0, 1, 22, 3, '#8a3a2c'); b.rect(10, 4, 1, 8, '#c8b890'); b.rect(9, 11, 3, 3, '#6a4a2e'); return b.outline(OUT); }
-function banner() { const b = new Buf(10, 26); b.rect(4, 0, 2, 26, '#4a3a30'); b.rect(0, 2, 10, 1, '#4a3a30'); b.rect(1, 3, 8, 12, '#7a2a2a'); b.rect(3, 6, 4, 4, '#e8c050'); b.set(2, 15, '#7a2a2a'); b.set(7, 15, '#7a2a2a'); return b.outline(OUT); }
+function banner() {
+  const b = new Buf(14, 34); b.rect(6, 0, 2, 34, '#5a4030'); b.rect(0, 2, 14, 2, '#6a4a34');
+  b.rect(1, 4, 12, 18, '#b8302a'); b.rect(1, 4, 1, 18, '#d0483a'); b.rect(12, 4, 1, 18, '#8a2420');
+  for (let y = 0; y < 9; y++) { const w = y < 5 ? y : 8 - y; b.rect(7 - w - 1, 8 + y, 1, 1, '#f0e8d8'); b.rect(7 + w, 8 + y, 1, 1, '#f0e8d8'); }
+  b.rect(6, 11, 2, 3, '#f0e8d8'); b.rect(3, 5, 8, 1, '#f0e8d8'); b.rect(3, 20, 8, 1, '#f0e8d8');
+  for (const x of [2, 5, 8, 11]) b.rect(x, 22, 1, 3, '#b8302a');
+  return b.outline(OUT);
+}
 
 // ingredient nodes
 function nodeSprite(kind) {
@@ -800,7 +818,7 @@ export function buildSpriteAtlas() {
   const add = (n, b) => { atlas.add(n, b); };
   const beads = ['#c8402a', '#2a9a94', '#f0e8d8', '#1e1820', '#e8b040'];
   const chars = {
-    quill: { skin: '#c98e64', hair: '#1e1820', braids: true, braidTie: '#c8402a', top: '#b08458', sleeve: '#a07850', trim: '#7a5236', legs: '#8a6a48', boots: '#6a4a30', fringe: true, beads, headband: '#2a9a94', quiver: '#6a4a2e', quill: true },
+    quill: { skin: '#d09a70', hair: '#5a3a24', spiky: true, ponytail: true, braidTie: '#c8302a', top: '#8a6444', sleeve: '#9a7050', trim: '#5a3e2a', legs: '#5a4434', boots: '#6a4a30', fur: '#ece4d4', cloak: '#b8302a', cloakPat: '#f0e8d8', beads: ['#c8302a', '#f0e8d8', '#2a9a94'], quiver: '#6a4a2e' },
     willow: { skin: '#b88058', hair: '#241a22', braids: true, braidTie: '#2a9a94', top: '#5e7a52', robe: '#4e6a46', trim: '#c8a040', beads, fringe: true, satchel: '#8a6a3a', boots: '#5a3e2a' },
     elder: { skin: '#a8785a', hair: '#d8d4d0', braids: true, braidTie: '#9a3428', top: '#7a4a3a', robe: '#6a3e32', trim: '#c8a040', beads, cloak: '#8a5a40', boots: '#4a3020' },
     smith: { skin: '#a06a48', hair: '#241a1a', longHair: true, top: '#8a6a48', sleeve: '#a06a48', apron: '#5a3e2a', legs: '#6a5038', boots: '#4a3020', headband: '#c8402a', beads: ['#e8dcc0', '#9a3428'] },
@@ -818,7 +836,7 @@ export function buildSpriteAtlas() {
       add(`${name}_${dir}_hurt`, humanoid(o, dir, { act: 'hurt' }));
     }
   }
-  const bone = { fur: '#d8d0c8', scarf: '#b03a3a', eye: '#e8b040' };
+  const bone = { fur: '#8e8c94', chest: '#ece6da', scarf: '#c0302a', eye: '#e8b040' };
   for (const dir of ['down', 'up', 'side']) {
     for (let f = 0; f < 2; f++) add(`bone_${dir}_idle${f}`, wolf(bone, dir, { act: 'idle' }));
     for (let f = 0; f < 4; f++) add(`bone_${dir}_walk${f}`, wolf(bone, dir, { act: 'walk', walk: f }));
@@ -875,3 +893,4 @@ export function buildSpriteAtlas() {
   }
   return atlas;
 }
+export const getSpriteAtlas = () => spriteAtlas;

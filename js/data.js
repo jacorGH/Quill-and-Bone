@@ -116,7 +116,7 @@ export const POWERS = [
   { id: 'quillBurst', name: 'Quill Burst', from: 'The Great Quillback', sp: 30, desc: 'Bristle and loose a ring of quills in every direction.' },
   { id: 'thunderStomp', name: 'Thunder Stomp', from: 'Old Thunderhide', sp: 40, desc: 'A stomp that shakes the earth: stuns foes and shatters boulders.' },
   { id: 'fangRush', name: 'Fang Rush', from: 'Cindermaw', sp: 25, desc: 'A blazing dash. Breaks bone-fused walls and burns what it passes.' },
-  { id: 'lock1', name: '???', from: 'The Drowned Heron', locked: true, desc: 'Waits where the river forgets its banks.' },
+  { id: 'lock1', name: '???', from: 'The Storm Eagle', locked: true, desc: 'Circles the peaks above the falls, wrapped in blue lightning.' },
   { id: 'lock2', name: '???', from: 'The Quill-Eater', locked: true, desc: 'Hunts those who write the world.' },
 ];
 

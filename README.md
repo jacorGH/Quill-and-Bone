@@ -1,5 +1,9 @@
 # Quill and Bone: of Ash & Fang
 
+<img src="icons/keyart.jpg" width="240" alt="Quill and Bone key art">
+
+**Art direction:** see [ART_DIRECTION.md](ART_DIRECTION.md). The key art is the reference for all design.
+
 An HD-2D (Octopath-style) action RPG for mobile web, set in a tribal frontier world. This is the **tech demo / vertical slice**: it plays like Secret of Evermore / Secret of Mana. You get porcupine-quill arrows, a bow carved from a great ox-spirit's bone, alchemy, weapons carved from what the hunt gives, animal and NPC companions, and powers taken from spirit-beasts (Mega Man style).
 
 It has no dependencies and no build step. It's plain ES modules with a custom WebGL2 renderer, and all art and audio are generated in code when the game boots.
