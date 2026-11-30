@@ -21,7 +21,16 @@ The people, places and spirits are an original fictional culture inspired by Ind
 5. **Thunder Meadow (east).** **Old Thunderhide** is a great round ox-spirit. It charges, stomps, and gets dazed when it slams into a tree. Beating it gives you **Thunder Stomp**, plus the **Thunderhide Bone & Horn**.
 6. **Flint's Carving Stump.** Carve the **Thunderhide Bow**. It shoots porcupine quills; hold the button for a piercing power shot. Imbue it to make fire, frost, stone or storm arrows.
 7. **The old stair.** **Thunder Stomp** shatters the boulders sealing it.
-8. **Cliff Houses → Cinder Hollow.** Fight **Cindermaw** and take **Fang Rush**, which breaks the fused wall that hides the **Spark Jolt** formula. That ends the slice.
+8. **Cliff Houses → Cinder Hollow.** Fight **Cindermaw** and take **Fang Rush**, which breaks the fused wall that hides the **Spark Jolt** formula.
+9. **Hornhill (east of Ember Creek).** It's a village of horned, thatched roundhouses with a watchtower.
+   - **Tamarack the Hunter** wants 5 Hawk Feathers; the reward is a Bear-Claw Necklace (+20 max HP).
+   - **Old Sorrel** trades hides, fangs, bones and shells for quills and medicine.
+   - The village has its own fire to rest at.
+10. **The Sky Terraces.** Three grassy steps climb beside a cascading waterfall.
+    - **Crag Hawks** circle too high for melee, so shoot them or catch them when they dive.
+    - **Stonebacks** are shelled tortoises that crack under blunt weapons and storm.
+11. **Storm Aerie.** **The Storm Eagle** swoops, calls down lightning and fires feather volleys. After each swoop she has to land, and that's your melee window. She gives you **Storm Call** (lightning on every nearby foe), and her plume lets Flint carve the **Storm Bow**, which shoots three quills at once.
+12. The slice ends when you have all four powers and have opened the alcove chest.
 
 ## Controls
 | Touch | Keyboard | Gamepad |
@@ -30,12 +39,14 @@ The people, places and spirits are an original fictional culture inspired by Ind
 | **Strike / Shoot**, also Talk, Gather, Open, Rest... | Space / J | A |
 | **Tap anything near you** (plants, chests, people, the fire) to use it | — | — |
 | Hold Strike when the gauge is full: spin attack, or a piercing shot with the bow | hold Space | hold A |
-| **Dash** (i-frames) | K / Shift | B |
+| **Dash**: passes through foes; dodge just as a hit lands for a **PERFECT** dodge (slow-mo, full gauge, +Spirit); press Strike during or right after a dash for a **Dash Strike** | K / Shift | B |
 | Flask: cast quick formula | L / Q | X |
 | ⚡ Readied beast power (costs Spirit) | F / I | Y |
-| ◈ Ring menu | E / Tab | Start |
+| ◈ Ring menu, or a **two-finger drag** anywhere | E / Tab | Start |
 
-**Ring menu (Secret of Evermore style).** The ring spins around Quill and the selected item sits at the top. Spin it with ◀ ▶ or a sideways swipe, and switch rings with ▲ ▼ or an up/down swipe. Tap the top item to use it. The rings are Weapons, Alchemy, Powers, Pouch and Options.
+**Ring menu (Secret of Evermore style).** The ring spins around Quill and the selected item sits at the top. Spin it with ◀ ▶ or a sideways swipe, and switch rings with ▲ ▼ or an up/down swipe. Tap the top item to use it. Tap outside the ring or press ✕ to close it. The rings are Weapons, Alchemy, Powers, Pouch and Options. Options → ⏸ switches the ring between **Pause** (default, like Mana and Evermore) and **Live**.
+
+**Context-sensitive use.** When foes are close, signs, plants, people and fires stop responding, so the button and taps attack instead. Empty plants and finished signs never respond. Resting always asks first, and you can't rest with foes nearby.
 
 ## Systems
 - **Beast powers (Mega Man style):** each spirit-beast gives a power. Ready one on ⚡ from the Powers ring; it costs **Spirit** (the cyan bar), which refills over time and when foes fall.

@@ -22,12 +22,21 @@ export class Input {
       el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     });
     this.gpPrev = {};
+    // two-finger drag (anywhere, even over menus) toggles the ring menu
+    this.touches = new Map();
+    const tdown = (e) => { if (e.pointerType !== 'touch') return; this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
+      if (this.touches.size === 2) { this.twoFingerActive = true; this.twoFired = false; for (const id of this.touches.keys()) { if (id === this.stick.id) this.stickEnd(); if (id === this.tapAttackId) { this.release('attack'); this.tapAttackId = null; } } } };
+    const tmove = (e) => { const t = this.touches.get(e.pointerId); if (!t) return; t.x = e.clientX; t.y = e.clientY;
+      if (this.twoFingerActive && !this.twoFired && this.touches.size >= 2) { let m = 0; for (const p of this.touches.values()) m += Math.hypot(p.x - p.sx, p.y - p.sy); if (m / this.touches.size > 34) { this.twoFired = true; this.onTwoFinger?.(); } } };
+    const tup = (e) => { this.touches.delete(e.pointerId); if (this.touches.size === 0) setTimeout(() => { if (this.touches.size === 0) this.twoFingerActive = false; }, 60); };
+    window.addEventListener('pointerdown', tdown, true); window.addEventListener('pointermove', tmove, true);
+    window.addEventListener('pointerup', tup, true); window.addEventListener('pointercancel', tup, true);
   }
   press(name) { const b = this.btn[name]; if (!b || b.down) return; b.down = true; b.pressed = true; b.t = 0; this.onPress?.(name); }
   release(name) { const b = this.btn[name]; if (!b || !b.down) return; b.down = false; b.released = true; }
   onDown(e) {
     if (e.target.closest('.ui-block')) return;
-    if (!this.enabled) return;
+    if (!this.enabled || this.twoFingerActive) return;
     if (this.onTap?.(e.clientX, e.clientY)) { e.preventDefault(); return; }
     if (this.stick.id === null && e.clientX < window.innerWidth * 0.55) {
       e.preventDefault();

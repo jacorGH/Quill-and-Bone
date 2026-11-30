@@ -44,7 +44,8 @@ in vec3 vPos; in vec3 vN; in vec2 vUV; in float vAO; in float vKind; in vec4 vLi
 out vec4 o;
 void main(){
   vec3 base = texture(uTex, vUV).rgb; vec3 n = normalize(vN);
-  bool water = vKind > 0.5 && vKind < 1.5;
+  bool water = vKind > 0.5 && vKind < 1.5, fall = vKind > 1.5 && vKind < 2.5;
+  if (fall) { float st = fract(vPos.y * 1.3 + uTime * 2.4 + sin(vPos.x * 9.0) * 0.35); float st2 = fract(vPos.y * 2.7 + uTime * 3.1 + vPos.x * 3.0); base = mix(vec3(0.42, 0.68, 0.88), vec3(0.95, 1.0, 1.0), max(smoothstep(0.55, 0.95, st), smoothstep(0.8, 1.0, st2) * 0.7)); }
   if (water) {
     float w = sin(vPos.x * 2.3 + uTime * 1.5) * sin(vPos.z * 3.1 - uTime * 1.1) + sin((vPos.x + vPos.z) * 4.0 + uTime * 2.2) * 0.4;
     base = mix(base, vec3(0.55, 0.78, 0.9), smoothstep(0.7, 1.2, w) * 0.55);
@@ -55,6 +56,7 @@ void main(){
   vec3 light = uAmb * vAO + uSunCol * ndl * sh * mix(0.55, 1.0, vAO) + pointLights(vPos, n, 0.0) * mix(0.7, 1.0, vAO);
   vec3 c = base * light;
   if (water) { vec3 v = normalize(uCam - vPos); c += uSunCol * pow(max(dot(reflect(uSunDir, n), v), 0.0), 40.0) * 0.6 * sh; }
+  if (fall) c = c * 0.75 + base * 0.35;
   o = vec4(applyFog(c, vPos), 1.0);
 }`;
 
@@ -128,6 +130,7 @@ void main(){
   float tilt = smoothstep(0.66, 1.0, v.y) + smoothstep(0.22, 0.0, v.y) * 0.75;
   coc = clamp(max(coc, tilt), 0.0, 1.0) * uDof;
   vec3 c = mix(s, b, coc);
+  if (texture(uDepth, v).r > 0.99999) { float sy = clamp(v.y * 1.4 - 0.2, 0.0, 1.0); c = mix(mix(vec3(0.98, 0.62, 0.32), vec3(0.95, 0.42, 0.36), sy * 0.6), vec3(0.32, 0.44, 0.82), sy * sy) * 0.9; }
   c += texture(uBloom, v).rgb * uBloomK;
   float L = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(L), c, uSat) * uTint;

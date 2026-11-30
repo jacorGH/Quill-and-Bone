@@ -156,6 +156,17 @@ const T = {
     const st = [[1, 1, 6, 5], [9, 0, 6, 6], [0, 8, 7, 6], [9, 9, 6, 6]];
     for (const [x, y, w, h] of st) { const c = pick(r, ['#8e8272', '#988a78', '#847868']); b.sell(x + w / 2, y + h / 2, w / 2, h / 2, c, 1.12, 0.8); }
   },
+  wattle: (b, r) => {
+    noiseFill(b, r, ['#a8805a', '#b08860', '#9c7652'], [0.5, 0.3, 0.2]);
+    for (let y = 1; y < 16; y += 4) for (let x = 0; x < 16; x++) b.set(x, y + ((x >> 2) % 2), x % 4 === 0 ? '#5e4430' : '#7a5a3e');
+    for (const x of [0, 8]) b.rect(x, 0, 1, 16, '#4a3424');
+    for (let k = 0; k < 3; k++) b.set(r() * 16, r() * 16, '#c8a070');
+  },
+  wattleDoor: (b, r) => { T.wattle(b, r); b.rect(4, 4, 8, 12, '#2a1a12'); b.rect(5, 5, 6, 11, '#b8302a'); for (let y = 7; y < 16; y += 3) { b.set(7, y, '#f0e8d8'); b.set(8, y + 1, '#f0e8d8'); } },
+  thatch: (b, r) => {
+    for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) { const c = pick(r, ['#c4a058', '#b89450', '#d0ac64', '#a88848']); b.set(x, y, (y + (x % 3)) % 5 === 0 ? shade(c, 0.72) : c); }
+    for (let y = 4; y < 16; y += 5) b.rect(0, y, 16, 1, '#7a5e30');
+  },
   logs: (b, r) => {
     for (let y = 0; y < 16; y++) { const row = Math.floor(y / 4); const c = ['#7a5a3e', '#6e5036', '#84623f', '#73543a'][row]; for (let x = 0; x < 16; x++) b.set(x, y, y % 4 === 0 ? shade(c, 1.18) : y % 4 === 3 ? '#3a2818' : r() < 0.1 ? shade(c, 0.8) : c); }
   },
@@ -744,6 +755,77 @@ function boulder() { const b = new Buf(28, 24); b.sell(14, 14, 13, 9.5, '#7a6e64
 function bench() { const b = new Buf(22, 15); b.sell(9, 10, 8, 4.5, '#7a5a3e', 1.15, 0.75); b.sell(9, 7, 8, 2.5, '#a88460'); b.ring(9, 7, 4, '#8a6a48'); b.rect(12, 5, 8, 1, '#e8dcc0'); b.rect(19, 4, 2, 3, '#e8dcc0'); b.rect(3, 4, 5, 2, '#d8ccb0'); b.rect(14, 2, 1, 4, '#c8d4e0'); b.rect(14, 6, 1, 2, '#5a3a2a'); return b.outline(OUT); }
 function quillArrow() { const b = new Buf(3, 18); for (let y = 0; y < 18; y++) { const c = y < 4 ? '#1e1418' : y % 3 === 0 ? '#c8b898' : '#f0e8d8'; b.set(1, y, c); if (y > 1 && y < 15) b.set(y % 2 ? 0 : 2, y, shade(c, 0.85)); } return b; }
 
+// Crag Hawk (side view, wings beat through 4 frames)
+function hawk(f, dive) {
+  const b = new Buf(32, 24), br = '#7a5232', dk = '#4e3220', cream = '#ecdcb8';
+  if (dive) {
+    b.sell(16, 13, 9, 4, br, 1.15, 0.75); b.sell(18, 14, 5, 2.5, cream);
+    b.line(6, 10, 22, 12, dk); b.line(7, 11, 23, 13, br);
+  } else {
+    const wy = [-7, -3, 3, -1][f % 4];
+    for (let i = 0; i < 12; i++) { const t = i / 11; b.line(12 + i * 0.6, 12, 6 + i * 1.3, 12 + wy * (1 - t * 0.4), i % 3 === 0 ? dk : br); }
+    b.sell(16, 13, 8, 4, br, 1.15, 0.75); b.sell(18, 14.5, 4.5, 2.5, cream);
+    for (let i = 0; i < 4; i++) b.set(15 + i * 2, 14, '#a07850');
+  }
+  b.rect(4, 12, 5, 2, dk); b.rect(3, 13, 2, 2, cream);
+  b.sell(24, 11, 3.5, 3, br, 1.2, 0.8); b.rect(27, 11, 2, 2, '#e8b040'); b.set(28, 13, '#e8b040');
+  b.set(24, 10, '#f0d040'); b.set(24, 9, '#1a1010');
+  b.rect(18, 17, 1, 3, '#e8b040'); b.rect(21, 17, 1, 3, '#e8b040');
+  return b.outline(OUT);
+}
+// Stoneback: a mossy rock-shelled tortoise
+function stoneback(pose) {
+  const b = new Buf(30, 20), walk = pose.walk ?? -1, l = walk >= 0 ? walk % 2 : 0, atk = pose.act === 'attack';
+  for (const [x, o] of [[8, l], [19, -l]]) b.rect(x + o, 14, 3, 5, '#5a6648');
+  b.sell(14, 11, 11, 7, '#7a7470', 1.2, 0.7);
+  for (const [x, y] of [[9, 8], [14, 6], [19, 8], [11, 12], [17, 12]]) { b.ring(x, y, 2.4, '#5e5854', 1); }
+  for (let k = 0; k < 9; k++) b.set(6 + k * 2.2, 5 + (k % 3), '#5d7a45');
+  const hx = atk ? 28 : 26;
+  b.sell(hx - 2, 13, 3.5, 2.6, '#6a7858', 1.15, 0.8); b.set(hx - 1, 12, '#f0d040'); b.set(hx - 1, 11, '#1a1010');
+  if (atk) b.rect(hx - 1, 14, 3, 1, '#2a1a1a');
+  b.rect(2, 13, 3, 2, '#5a6648');
+  return b.outline(OUT);
+}
+// The Storm Eagle: glowing spirit-bird of the peaks (from the key art)
+function stormEagle(pose) {
+  const b = new Buf(80, 58), f = pose.f || 0, perch = pose.act === 'perch', dive = pose.act === 'dive';
+  const wing = '#4a98e0', wing2 = '#78c0f8', body = '#a8dcff', white = '#f0fbff', dk = '#2a5c9a';
+  const cx = 40, cy = 30;
+  if (!perch) {
+    const lift = dive ? -14 : [-20, -10, 6, -4][f % 4];
+    for (const side of [-1, 1]) for (let i = 0; i < 26; i++) {
+      const t = i / 25, x = cx + side * (6 + i * 1.25), y = cy - 2 + lift * t * (dive ? 0.4 : 1) * (side < 0 ? 1 : 0.85);
+      for (let k = 0; k < 9 - t * 4; k++) b.set(x, y + k, k < 2 ? white : k % 3 === 0 ? dk : t > 0.7 && k > 4 ? wing2 : wing);
+      if (i % 4 === 0) b.line(x, y + 8 - t * 4, x + side * 2, y + 13 - t * 4, wing2);
+    }
+  } else {
+    for (const side of [-1, 1]) b.sell(cx + side * 7, cy + 3, 6, 11, wing, 1.15, 0.75);
+    b.rect(cx - 3, cy + 16, 2, 6, '#e8b040'); b.rect(cx + 2, cy + 16, 2, 6, '#e8b040');
+  }
+  b.sell(cx, cy + 2, 8, 11, body, 1.2, 0.8);
+  b.sell(cx, cy + 4, 5, 7, white);
+  for (let k = 0; k < 3; k++) b.ring(cx + (k - 1) * 4, cy + 4 + k * 3, 1.8, wing, 1);
+  b.rect(cx - 3, cy + 12, 6, 6, wing); for (let i = 0; i < 4; i++) b.set(cx - 3 + i * 2, cy + 18, white);
+  b.sell(cx + 6, cy - 10, 6, 5.5, white, 1.1, 0.85);
+  b.rect(cx + 11, cy - 11, 5, 3, '#f0c040'); b.rect(cx + 14, cy - 9, 2, 2, '#c89020');
+  b.rect(cx + 7, cy - 12, 2, 2, '#1a3050'); b.set(cx + 7, cy - 12, '#ffffff');
+  b.line(cx + 2, cy - 14, cx - 2, cy - 18, wing2); b.line(cx + 4, cy - 15, cx + 1, cy - 20, wing2);
+  return b.outline('#14284a');
+}
+function watchtower() {
+  const b = new Buf(40, 84);
+  for (const [x0, x1] of [[6, 10], [33, 29]]) b.line(x0, 83, x1, 26, '#6a4a30'), b.line(x0 + 1, 83, x1 + 1, 26, '#5a3e28');
+  for (let y = 40; y < 82; y += 12) b.line(8 + (y - 40) * -0.05, y, 31, y + 10, '#5a3e28');
+  b.brect(4, 22, 32, 6, '#7a5a3e', 1.15, 0.7); b.rect(4, 14, 2, 9, '#6a4a30'); b.rect(34, 14, 2, 9, '#6a4a30'); b.rect(4, 14, 32, 2, '#6a4a30');
+  b.rect(6, 16, 28, 6, '#b8302a'); for (let x = 8; x < 33; x += 6) { b.set(x, 18, '#f0e8d8'); b.set(x + 1, 19, '#f0e8d8'); b.set(x, 20, '#f0e8d8'); }
+  for (let y = 0; y < 14; y++) { const w = Math.round(y * 1.4) + 2; b.rect(20 - w, y + 1, w * 2, 1, y % 3 === 0 ? '#a88848' : '#c4a058'); }
+  b.rect(19, 0, 2, 2, '#efe4c8');
+  return b.outline(OUT);
+}
+function horns() { const b = new Buf(22, 12); for (const s of [-1, 1]) { const P = [[11 + s * 2, 11], [11 + s * 6, 8], [11 + s * 9, 4], [11 + s * 8, 1]]; for (let i = 0; i < 3; i++) { b.line(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], '#efe4c8'); b.line(P[i][0], P[i][1] + 1, P[i + 1][0], P[i + 1][1] + 1, '#c8b898'); } } b.rect(9, 9, 4, 3, '#6a4a30'); return b.outline(OUT); }
+function featherShot() { const b = new Buf(5, 14); for (let y = 0; y < 14; y++) { const w = y < 3 ? 0 : y > 11 ? 0 : 2; b.rect(2 - w, y, 1 + w * 2, 1, y % 3 ? '#78c0f8' : '#f0fbff'); } b.rect(2, 0, 1, 14, '#ffffff'); return b; }
+function stall() { const b = new Buf(34, 30); b.rect(3, 8, 2, 22, '#6a4a30'); b.rect(29, 8, 2, 22, '#6a4a30'); for (let x = 0; x < 34; x++) b.rect(x, 4 + Math.round(Math.abs(x - 17) * 0.12), 1, 6, x % 6 < 3 ? '#b8302a' : '#f0e8d8'); b.brect(2, 20, 30, 6, '#8a6a48'); b.sell(9, 19, 3, 2, '#b0683e'); b.rect(15, 17, 4, 3, '#e8dcc0'); b.sell(24, 19, 3, 2, '#f0a030'); return b.outline(OUT); }
+
 // weapons (drawn pointing up, grip at bottom)
 function weaponSprite(id) {
   let b;
@@ -751,6 +833,8 @@ function weaponSprite(id) {
     case 'quillKnife': b = new Buf(8, 22); for (let y = 1; y < 15; y++) { const w = y < 4 ? 0 : 1; b.rect(4 - w, y, 1 + w * 2, 1, y < 4 ? '#1e1418' : y % 3 ? '#f0e8d8' : '#c8b898'); } b.rect(2, 15, 4, 1, '#2a8a84'); b.rect(3, 16, 2, 5, '#6a4a2e'); b.set(3, 17, '#9a3428'); b.set(4, 19, '#2a8a84'); break;
     case 'fangHatchet': b = new Buf(12, 24); b.rect(5, 6, 2, 18, '#7a5a3a'); b.rect(5, 6, 1, 18, '#9a7a52'); for (let y = 2; y < 11; y++) { const w = Math.round(4 - Math.abs(y - 6) * 0.6); b.rect(6, y, Math.max(1, w + 1), 1, '#f0e8d0'); } b.rect(4, 7, 4, 2, '#9a3428'); b.rect(4, 20, 4, 1, '#2a8a84'); break;
     case 'boneBow': b = new Buf(12, 32); for (let y = 1; y < 31; y++) { const t = (y - 16) / 15, x = Math.round(3 + (1 - t * t) * 5); b.rect(x, y, 2, 1, y % 5 ? '#efe4c8' : '#c8b898'); } b.line(3, 1, 3, 30, '#d8d0c0'); b.rect(7, 14, 3, 4, '#9a3428'); b.set(8, 15, '#2a8a84'); break;
+    case 'shellMaul': b = new Buf(14, 26); b.rect(6, 9, 2, 17, '#e8dcc0'); b.sell(7, 6, 6, 5.5, '#7a7470', 1.2, 0.7); b.ring(7, 6, 3, '#5e5854', 1); b.set(4, 3, '#5d7a45'); b.rect(5, 20, 4, 2, '#b8302a'); break;
+    case 'stormBow': b = new Buf(12, 32); for (let y = 1; y < 31; y++) { const t = (y - 16) / 15, x = Math.round(3 + (1 - t * t) * 5); b.rect(x, y, 2, 1, y % 5 ? '#a8dcff' : '#f0fbff'); } b.line(3, 1, 3, 30, '#e8fbff'); b.rect(7, 14, 3, 4, '#2a5c9a'); b.set(9, 6, '#78c0f8'); b.set(9, 26, '#78c0f8'); break;
     case 'cinderLance': b = new Buf(8, 32); b.rect(3, 8, 2, 24, '#2e2629'); b.line(4, 0, 4, 8, '#ff8a2a'); b.rect(2, 3, 4, 5, '#3a3034'); b.set(4, 1, '#fff0a0'); b.set(4, 4, '#ffd060'); b.rect(2, 9, 4, 1, '#e0602a'); b.rect(2, 12, 4, 1, '#2a8a84'); break;
     case 'ironQuill': b = new Buf(8, 22); for (let y = 2; y < 16; y++) { const w = y < 5 ? 1 : 2; b.rect(4 - w + (y < 8 ? 1 : 0), y, w * 2 - (y < 5 ? 0 : 1), 1, y % 3 ? '#c8d4e0' : '#e8f0f8'); } b.set(4, 1, '#fff'); b.rect(1, 15, 6, 1, '#c8a040'); b.rect(3, 16, 2, 5, '#5a3a2a'); b.set(3, 21, '#c8a040'); b.line(5, 4, 6, 12, '#7ab8c8'); break;
     case 'boneClub': b = new Buf(10, 22); b.rect(4, 10, 2, 11, '#d8ccb0'); b.sell(5, 6, 4, 5.5, '#e8dcc0', 1.15, 0.75); b.set(3, 3, '#2a2020'); b.set(6, 5, '#2a2020'); b.rect(3, 17, 4, 2, '#6a4a2e'); break;
@@ -794,7 +878,7 @@ function buildIcons() {
   icon('el_storm', (b) => { b.line(10, 1, 5, 8, '#ffe060'); b.line(5, 8, 10, 8, '#ffe060'); b.line(10, 8, 5, 15, '#ffe060'); });
   icon('el_none', (b) => { b.ring(8, 8, 5, '#6a6470', 2); });
   // weapons
-  for (const w of ['quillKnife', 'boneClub', 'fangHatchet', 'cinderLance', 'boneBow']) {
+  for (const w of ['quillKnife', 'boneClub', 'fangHatchet', 'cinderLance', 'boneBow', 'shellMaul', 'stormBow']) {
     const src = weaponSprite(w); const b = new Buf(16, 16);
     // draw diagonally
     for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) { const i = (y * src.w + x) * 4; if (!src.d[i + 3]) continue; const t = y / src.h; const px = Math.round(2 + (1 - t) * 12 + (x - src.w / 2) * 0.7), py = Math.round(1 + t * 13 + (x - src.w / 2) * 0.7); b.set(px, py, [src.d[i], src.d[i + 1], src.d[i + 2], 255]); }
@@ -802,6 +886,12 @@ function buildIcons() {
   }
   // powers
   icon('fangRush', (b) => { b.sell(8, 8, 6.5, 6.5, '#e0602a'); for (let k = 0; k < 3; k++) { b.line(3 + k * 3, 4, 7 + k * 3, 8, '#fff0a0'); b.line(7 + k * 3, 8, 3 + k * 3, 12, '#fff0a0'); } });
+  icon('feather', (b) => { for (let i = 0; i < 12; i++) { const w = Math.round(Math.sin((i / 12) * Math.PI) * 3); for (let k = -w; k <= w; k++) b.set(3 + i + k * 0.3, 13 - i + k, i % 3 === 0 ? '#4e3220' : (k + i) % 4 === 0 ? '#ecdcb8' : '#7a5232'); } b.line(2, 14, 14, 2, '#ecdcb8'); });
+  icon('shell', (b) => { b.sell(8, 9, 6.5, 5, '#7a7470', 1.25, 0.7); b.ring(6, 8, 2, '#5e5854', 1); b.ring(10, 9, 2, '#5e5854', 1); b.set(7, 5, '#5d7a45'); });
+  icon('stormPlume', (b) => { for (let i = 0; i < 12; i++) { const w = Math.round(Math.sin((i / 12) * Math.PI) * 3); for (let k = -w; k <= w; k++) b.set(3 + i + k * 0.3, 13 - i + k, k === 0 ? '#ffffff' : '#78c0f8'); } b.set(12, 3, '#ffffff'); b.set(4, 6, '#e8fbff'); b.set(11, 10, '#e8fbff'); });
+  icon('stormCall', (b) => { b.sell(8, 4, 6, 3, '#4a5a7a'); b.line(9, 6, 6, 10, '#a8f0ff'); b.line(6, 10, 9, 10, '#a8f0ff'); b.line(9, 10, 6, 15, '#ffffff'); b.set(3, 12, '#78c0f8'); b.set(13, 11, '#78c0f8'); });
+  icon('necklace', (b) => { for (let k = 0; k < 9; k++) { const a = Math.PI * (0.1 + k * 0.1); b.set(8 + Math.cos(a) * 6, 3 + Math.sin(a) * 7, '#6a4a30'); } for (const [x, y] of [[4, 8], [8, 10], [12, 8]]) { b.rect(x, y, 1, 4, '#efe4c8'); b.set(x, y + 4, '#c8b898'); } b.set(6, 9, '#b8302a'); b.set(10, 9, '#2a9a94'); });
+  icon('trade', (b) => { b.sell(5, 8, 3.5, 3.5, '#e8b040'); b.sell(11, 9, 3.5, 3.5, '#b8302a'); b.line(4, 13, 12, 13, '#efe4c8'); });
   icon('quillBurst', (b) => { b.sell(8, 8, 3, 3, '#5a4434'); for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; b.line(8 + Math.cos(a) * 3, 8 + Math.sin(a) * 3, 8 + Math.cos(a) * 7, 8 + Math.sin(a) * 7, k % 2 ? '#f0e8d8' : '#d8ccb0'); b.set(8 + Math.cos(a) * 7, 8 + Math.sin(a) * 7, '#1e1418'); } });
   icon('thunderStomp', (b) => { b.ring(8, 10, 6.5, '#9ae4ff', 1); b.rect(5, 3, 6, 6, '#3a271c'); b.rect(4, 8, 8, 3, '#241812'); b.rect(7, 8, 2, 3, '#120a08'); b.set(2, 6, '#e8fbff'); b.set(14, 6, '#e8fbff'); });
   icon('leaf', (b) => { b.sell(8, 8, 4, 6.5, '#5ab048', 1.2, 0.7); b.line(8, 2, 8, 14, '#2a6a2a'); b.line(8, 14, 6, 15, '#6a4a2e'); });
@@ -824,6 +914,8 @@ export function buildSpriteAtlas() {
     smith: { skin: '#a06a48', hair: '#241a1a', longHair: true, top: '#8a6a48', sleeve: '#a06a48', apron: '#5a3e2a', legs: '#6a5038', boots: '#4a3020', headband: '#c8402a', beads: ['#e8dcc0', '#9a3428'] },
     villager: { skin: '#c08860', hair: '#2a1e1a', braids: true, braidTie: '#e8b040', top: '#9a6a48', robe: '#8a5c3e', trim: '#2a9a94', beads, fringe: true, boots: '#4a3020' },
     villager2: { skin: '#b07a58', hair: '#1e1a1a', top: '#a88860', legs: '#7a5c40', boots: '#4a3020', headband: '#e8b040', fringe: true },
+    hunter: { skin: '#b07a58', hair: '#2a1e1a', ponytail: true, braidTie: '#b8302a', top: '#7a5a3e', sleeve: '#7a5a3e', legs: '#5a4434', boots: '#5a3e2a', fur: '#ece4d4', cloak: '#5a6a4a', quiver: '#6a4a2e', beads: ['#b8302a', '#f0e8d8'] },
+    trader: { skin: '#c08860', hair: '#8a8480', braids: true, braidTie: '#e8b040', top: '#b8302a', robe: '#8a2420', trim: '#f0e8d8', beads, fringe: true, boots: '#4a3020', satchel: '#8a6a3a' },
     bonewalker: { skeleton: true, skin: '#e8dcc0', hair: '#000', top: '#000', legs: '#d8ccb0', boots: '#b8ac90', rag: '#4a3a3e', helm: null },
     bonecaptain: { skeleton: true, skin: '#e0d0b0', hair: '#000', top: '#000', legs: '#d0c4a8', boots: '#a89c80', rag: '#2a3a6a', helm: '#4a3a3e' },
   };
@@ -856,6 +948,16 @@ export function buildSpriteAtlas() {
   for (let f = 0; f < 2; f++) add(`thunderhide_side_idle${f}`, ox({}));
   for (let f = 0; f < 4; f++) add(`thunderhide_side_walk${f}`, ox({ walk: f }));
   add('thunderhide_side_charge', ox({ act: 'charge' })); add('thunderhide_side_stomp', ox({ act: 'stomp' })); add('thunderhide_side_hurt', ox({}));
+  for (let f = 0; f < 4; f++) add(`hawk_side_walk${f}`, hawk(f));
+  for (let f = 0; f < 2; f++) add(`hawk_side_idle${f}`, hawk(f * 2));
+  add('hawk_side_attack', hawk(0, true)); add('hawk_side_hurt', hawk(1));
+  for (let f = 0; f < 2; f++) add(`stoneback_side_idle${f}`, stoneback({}));
+  for (let f = 0; f < 4; f++) add(`stoneback_side_walk${f}`, stoneback({ walk: f }));
+  add('stoneback_side_attack', stoneback({ act: 'attack' })); add('stoneback_side_hurt', stoneback({}));
+  for (let f = 0; f < 4; f++) add(`stormEagle_side_walk${f}`, stormEagle({ f }));
+  for (let f = 0; f < 2; f++) add(`stormEagle_side_idle${f}`, stormEagle({ f: f * 2 + 1 }));
+  add('stormEagle_side_dive', stormEagle({ act: 'dive' })); add('stormEagle_side_perch', stormEagle({ act: 'perch' })); add('stormEagle_side_hurt', stormEagle({ act: 'perch' })); add('stormEagle_side_attack', stormEagle({ f: 0 }));
+  add('watchtower', watchtower()); add('horns', horns()); add('featherShot', featherShot()); add('stall', stall());
   add('lodgePoles', lodgePoles()); add('spiritPole', spiritPole()); add('dryingRack', dryingRack()); add('canoe', canoe()); add('woodpile', woodpile()); add('pots', pots()); add('basket', basket());
   add('stakes', stakeFence()); add('hut', hollowHut()); add('boulder', boulder()); add('bench', bench()); add('arrow', quillArrow());
   for (let f = 0; f < 2; f++) add(`cindermaw_side_idle${f}`, cindermaw({}));
@@ -878,13 +980,13 @@ export function buildSpriteAtlas() {
   // fx
   add('glow', glow()); add('shadow', shadowBlob()); add('ring', ringFx()); add('disc', discFx()); add('magic', magicCircle()); add('slash', slashFx());
   add('spark', sparkFx()); add('ember', emberFx()); add('fireball', fireballFx()); add('rockball', rockFx()); add('frost', frostFx()); add('heal', healFx()); add('debris', debrisFx()); add('boneShard', boneShard()); add('bolt', boltFx());
-  for (const w of ['quillKnife', 'boneClub', 'fangHatchet', 'cinderLance', 'boneBow']) add('wpn_' + w, weaponSprite(w));
+  for (const w of ['quillKnife', 'boneClub', 'fangHatchet', 'cinderLance', 'boneBow', 'shellMaul', 'stormBow']) add('wpn_' + w, weaponSprite(w));
   buildIcons();
   for (const [k, b] of Object.entries(iconBufs)) add('icon_' + k, b);
   Object.assign(frames, atlas.frames);
   spriteAtlas = atlas;
   // portraits (head crops) for HUD
-  for (const n of ['quill', 'willow', 'bone', 'elder', 'smith']) {
+  for (const n of ['quill', 'willow', 'bone', 'elder', 'smith', 'hunter', 'trader']) {
     const f = frames[`${n}_down_idle0`];
     const c = document.createElement('canvas'); c.width = 16; c.height = 16;
     const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false;

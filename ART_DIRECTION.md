@@ -41,9 +41,13 @@ Dark panels with thin gold borders, serif type, red accents for warnings, blue f
 - Red diamond banners around Ember Creek.
 - The first locked power teases **The Storm Eagle**.
 
+## Implemented in v0.3
+- Hornhill: thatched roundhouses with horn crowns, a red-and-white watchtower, a trade stall, diamond banners.
+- The Sky Terraces: three grass terraces with a three-step cascading waterfall (procedural animated shader) and mist.
+- The Storm Eagle: a glowing blue spirit-eagle with spiral markings, from the key art.
+- Sunset sky gradient behind the diorama wherever no geometry is drawn.
+
 ## Next up from the key art
-- Thatched roundhouse mesh with horn ornaments, plus a watchtower.
-- A terraced hillside village area with stone stairs and a waterfall backdrop.
-- The Storm Eagle spirit-beast (blue lightning power) and a sunset sky dome/backdrop behind the diorama.
+- Snowy peaks and distant mountain layers as parallax backdrops.
 - Hand-drawn sprite sheets in this style to replace the procedural placeholders.
 - Store screenshots and a feature graphic built around this key art. `icons/icon-1024.png` is the App Store icon.

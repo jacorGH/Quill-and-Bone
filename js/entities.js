@@ -100,11 +100,13 @@ export class Hero extends Ent {
     if (!this.act || this.act === 'charge') this.gauge = Math.min(1, this.gauge + dt * 1.15 * w.speed);
     const mx = g.locked ? 0 : inp.mx, mz = g.locked ? 0 : inp.mz;
     const moving = Math.hypot(mx, mz) > 0.1;
+    if (this.act && !g.locked && inp.btn.dash.pressed && this.dashCd <= 0 && ['attack', 'shoot', 'charge', 'hurt', 'dstrike'].includes(this.act) && (this.act !== 'attack' || this.actT > 0.08)) { this.act = null; this.charge = 0; this.startDash(); }
     if (this.act) {
       this.actT += dt;
       this.updateAction(dt, mx, mz);
     } else if (!g.locked) {
-      if (inp.btn.attack.pressed) {
+      if (inp.btn.attack.pressed && g.time - (this.lastDashEnd ?? -9) < 0.18) { inp.btn.attack.pressed = false; this.startDashStrike(); }
+      else if (inp.btn.attack.pressed) {
         const it = g.nearInteract;
         if (it && !g.enemyNear(this, 2.2)) { g.doInteract(it); inp.btn.attack.pressed = false; }
         else this.startAttack();
@@ -170,10 +172,20 @@ export class Hero extends Ent {
     this.act = 'spin'; this.actT = 0; this.hitSet.clear(); this.swingPower = 2.2; this.swingFull = true; this.gauge = 0;
     this.g.sound.sfx('heavy'); this.g.fx.spin(this, this.weaponElem);
   }
+  // Dash: fast, passes through foes, i-frames. Dodge an attack at the last moment for a
+  // PERFECT dodge (slow-mo + full gauge + Spirit). Press Strike during/just after a dash for a Dash Strike.
   startDash() {
     const g = this.g, inp = g.input;
     if (Math.hypot(inp.mx, inp.mz) > 0.1) this.face(inp.mx, inp.mz);
-    this.act = 'dash'; this.actT = 0; this.dashCd = 0.55; this.iframes = 0.3; g.sound.sfx('dash');
+    this.act = 'dash'; this.actT = 0; this.dashCd = 0.38; this.iframes = 0.34; this.perfectDone = false; this.dashQueued = false; this.ghostT = 0;
+    this.lastDashEnd = -9; g.sound.sfx('dash');
+  }
+  startDashStrike() {
+    const g = this.g, w = this.weapon;
+    this.aimAssist(w.ranged ? w.range : 3.2, true);
+    if (w.ranged) { this.gauge = 1; return this.shoot(false); }
+    this.act = 'dstrike'; this.actT = 0; this.hitSet.clear(); this.swingPower = 1.45; this.swingFull = true; this.gauge = 0;
+    g.sound.sfx('heavy'); g.fx.slash(this, w, this.weaponElem, false); g.fx.spin(this, this.weaponElem);
   }
   startRush() {
     const g = this.g, inp = g.input;
@@ -205,10 +217,19 @@ export class Hero extends Ent {
       }
       case 'dash': {
         this.anim = 'walk'; this.animT += dt * 2;
-        const k = 1 - this.actT / 0.22;
-        this.move(this.fx * 11 * k * dt, this.fz * 11 * k * dt);
+        const k = 1 - (this.actT / 0.26) * 0.55;
+        this.move(this.fx * 13.5 * k * dt, this.fz * 13.5 * k * dt);
         if (Math.random() < 0.6) g.fx.dust(this.x, this.y, this.z);
-        if (this.actT >= 0.22) this.act = null;
+        this.ghostT -= dt; if (this.ghostT <= 0) { this.ghostT = 0.035; (g.ghosts ||= []).push({ x: this.x, y: this.y, z: this.z, f: this.frameName(), flip: this.flip, t: 0 }); }
+        if (g.input.btn.attack.pressed) { g.input.btn.attack.pressed = false; this.dashQueued = true; }
+        if (this.actT >= 0.26) { this.act = null; this.lastDashEnd = g.time; if (this.dashQueued) this.startDashStrike(); }
+        break;
+      }
+      case 'dstrike': {
+        this.anim = 'attack';
+        if (this.actT < 0.16) this.move(this.fx * 8 * dt, this.fz * 8 * dt);
+        if (this.actT > 0.04 && this.actT < 0.22) g.meleeHit(this, w.range + 0.35, 2.4, this.swingPower, w.type, this.weaponElem, this.hitSet, true);
+        if (this.actT >= 0.28) this.act = null;
         break;
       }
       case 'rush': {
@@ -258,12 +279,12 @@ export class Hero extends Ent {
       R.cut.push(frames.wpn_boneBow, this.x + ox, this.y + oy + this.lift, this.z + oz, { rot, ay: 0.5, flip: this.flip, col, noShadow: true });
       return;
     }
-    if (this.act === 'attack' || this.act === 'spin' || this.act === 'rush') {
-      const dur = this.act === 'attack' ? 0.3 / w.speed : 0.45;
+    if (this.act === 'attack' || this.act === 'spin' || this.act === 'rush' || this.act === 'dstrike') {
+      const dur = this.act === 'attack' ? 0.3 / w.speed : this.act === 'dstrike' ? 0.28 : 0.45;
       const t = clamp(this.actT / (dur * 0.7), 0, 1);
       let rot, ox = 0, oz = 0.05, oy = 0.75;
       const wid = w.ranged ? 'quillKnife' : id;
-      if (this.act === 'rush') { rot = this.dir === 'side' ? (this.flip ? 1.57 : -1.57) : this.dir === 'up' ? 0 : Math.PI; }
+      if (this.act === 'rush' || this.act === 'dstrike') { rot = this.dir === 'side' ? (this.flip ? 1.57 : -1.57) : this.dir === 'up' ? 0 : Math.PI; }
       else if (this.dir === 'down') { rot = Math.PI - 1.3 + t * 2.6; ox = 0.2; oz = 0.12; }
       else if (this.dir === 'up') { rot = -1.2 + t * 2.4; oz = -0.12; oy = 0.95; }
       else { rot = this.flip ? 0.3 + t * 2.5 : -0.3 - t * 2.5; ox = this.flip ? -0.25 : 0.25; oz = 0.1; }
@@ -305,7 +326,7 @@ export class Companion extends Ent {
         return;
       }
     }
-    if (!this.target || this.target.dead || this.dist(this.target) > 10 || P.dist(this.target) > 9) this.target = g.nearestEnemy(P.x, P.z, 7, this);
+    if (!this.target || this.target.dead || this.dist(this.target) > 10 || P.dist(this.target) > 9 || (this.kind === 'bone' && this.target.lift > 1.1)) this.target = g.nearestEnemy(P.x, P.z, 7, this, this.kind === 'bone');
     if (this.target && dP < 10) {
       const t = this.target, d = this.dist(t);
       const want = this.kind === 'bone' ? this.range + t.r : this.range;
@@ -346,8 +367,8 @@ export class Companion extends Ent {
 }
 
 export class NPC extends Ent {
-  constructor(g, x, z, id, wander) {
-    super(g, x, z); this.id = id; this.sprite = id; this.home = { x, z }; this.wander = wander; this.wT = rand(1, 4); this.npc = true; this.r = 0.3;
+  constructor(g, x, z, id, wander, sprite) {
+    super(g, x, z); this.id = id; this.sprite = sprite || id; this.home = { x, z }; this.wander = wander; this.wT = rand(1, 4); this.npc = true; this.r = 0.3;
   }
   update(dt) {
     this.animT += dt;
@@ -379,8 +400,9 @@ export class Enemy extends Ent {
     const g = this.g;
     this.tickStatus(dt); if (this.dead) return;
     this.animT += dt; this.stT += dt; this.cd -= dt; this.hpShow -= dt;
-    if (this.fly) this.lift = 0.55 + Math.sin(g.time * 3 + this.home.x) * 0.12;
-    if (this.st.stun > 0) { this.anim = 'hurt'; return; }
+    if (this.fly && this.def.ai !== 'diver') this.lift = this.def.fly + Math.sin(g.time * 3 + this.home.x) * 0.12;
+    if (this.st.stun > 0) { this.anim = 'hurt'; if (this.def.ai === 'diver') this.lift = Math.max(0.3, this.lift - dt * 3); return; }
+    if (this.def.ai === 'diver') return this.dive(dt);
     const sp = this.speed * (this.st.chill > 0 ? 0.5 : 1);
     const tgt = g.nearestParty(this.x, this.z, this.def.aggro);
     const AI = this.def.ai;
@@ -451,6 +473,40 @@ export class Enemy extends Ent {
       }
     }
   }
+  // Crag Hawk: circles high (only arrows and spells reach it), then dives
+  dive(dt) {
+    const g = this.g, d0 = this.def, tgt = g.nearestParty(this.x, this.z, d0.aggro);
+    const sp = this.speed * (this.st.chill > 0 ? 0.5 : 1);
+    this.anim = 'walk';
+    const rise = () => { this.lift += (d0.fly + Math.sin(g.time * 3 + this.home.z) * 0.15 - this.lift) * Math.min(1, dt * 3); };
+    switch (this.state) {
+      case 'idle': case 'return': {
+        rise(); const a = g.time * 0.8 + this.home.x, tx = this.home.x + Math.cos(a) * 2.5, tz = this.home.z + Math.sin(a) * 2;
+        const dx = tx - this.x, dz = tz - this.z, l = Math.hypot(dx, dz) || 1; this.face(dx, dz); this.move((dx / l) * sp * 0.6 * dt, (dz / l) * sp * 0.6 * dt);
+        if (tgt && this.stT > 0.5) { this.state = 'chase'; this.stT = 0; }
+        break;
+      }
+      case 'chase': {
+        rise();
+        if (!tgt || Math.hypot(this.x - this.home.x, this.z - this.home.z) > 14) { this.state = 'return'; this.stT = 0; break; }
+        this.target = tgt;
+        const a = g.time * 1.4 + this.home.x, tx = tgt.x + Math.cos(a) * 3.2, tz = tgt.z + Math.sin(a) * 2.4;
+        const dx = tx - this.x, dz = tz - this.z, l = Math.hypot(dx, dz) || 1; this.face(dx, dz);
+        this.move((dx / l) * sp * Math.min(1, l) * dt, (dz / l) * sp * Math.min(1, l) * dt);
+        if (this.cd <= 0) { this.state = 'windup'; this.stT = 0; g.sound.sfx('bark', 0.6); }
+        break;
+      }
+      case 'windup': { rise(); this.anim = 'walk'; this.animT += dt * 2; if (this.target) this.face(this.target.x - this.x, this.target.z - this.z); if (this.stT > 0.55) { this.state = 'attack'; this.stT = 0; this.hitDone = false; const t = this.target || g.hero; const l = Math.hypot(t.x - this.x, t.z - this.z) || 1; this.ddx = (t.x - this.x) / l; this.ddz = (t.z - this.z) / l; } break; }
+      case 'attack': {
+        this.anim = 'attack'; this.lift = Math.max(0.35, this.lift - dt * 7);
+        this.face(this.ddx, this.ddz); this.move(this.ddx * 9 * dt, this.ddz * 9 * dt);
+        if (!this.hitDone && this.lift < 1) for (const p of g.party) if (p.state !== 'down' && this.dist(p) < this.r + p.r + 0.3) { g.damage(p, this.dmg, { src: this, kb: 5 }); this.hitDone = true; g.sound.sfx('bite'); }
+        if (this.stT > 0.6) { this.state = 'recover'; this.stT = 0; }
+        break;
+      }
+      case 'recover': { this.anim = 'walk'; this.lift = Math.min(this.def.fly, this.lift + dt * 1.3); if (this.stT > 1.1) { this.state = 'chase'; this.stT = 0; this.cd = rand(1.6, 2.6); } break; }
+    }
+  }
   frameName() {
     if (this.type === 'wisp') return `wisp_${Math.floor(this.animT * 10) % 4}`;
     return super.frameName();
@@ -463,10 +519,11 @@ export class Enemy extends Ent {
   draw(R) {
     const fr = frames[this.frameName()] || frames[`${this.sprite}_side_idle0`];
     this.drawShadow(R, this.def.boss ? 1.6 : 1);
-    const em = this.def.emissive ? 1.3 : 0;
+    const em = this.def.emissive ? (this.def.boss ? 1.0 : 1.3) : 0;
     const sc = this.scale * (this.deathT ? Math.max(0.01, 1 - this.deathT * 1.6) : 1), rot = this.rot || 0;
     R.cut.push(fr, this.x, this.y + this.lift + (rot ? (fr.h / 13) * sc * 0.5 : 0), this.z, { flip: this.flip, flash: this.flash, col: this.tint(), s: sc, em, rot, ay: rot ? 0.5 : 0 });
-    if (this.def.emissive) R.add.push(frames.glow, this.x, this.y + this.lift + 0.75, this.z, { ay: 0.5, s: 0.9, col: [1, 0.45, 0.15, 0.5], em: 1 });
+    if (this.def.emissive && !this.def.boss) R.add.push(frames.glow, this.x, this.y + this.lift + 0.75, this.z, { ay: 0.5, s: 0.9, col: [1, 0.45, 0.15, 0.5], em: 1 });
+    if (this.type === 'stormEagle') R.add.push(frames.glow, this.x, this.y + this.lift + 2.2, this.z - 0.1, { ay: 0.5, s: 2.4, col: [0.4, 0.75, 1, 0.16], em: 1 });
     if (this.type === 'cindermaw') R.add.push(frames.glow, this.x + (this.flip ? -1.5 : 1.5), this.y + 1.6, this.z + 0.1, { ay: 0.5, s: 0.9, col: [1, 0.5, 0.15, 0.35], em: 1 });
     if (this.type === 'thunderhide') R.add.push(frames.glow, this.x - (this.flip ? -0.6 : 0.6), this.y + 2.1 + this.lift, this.z + 0.1, { ay: 0.5, s: 1.6, col: [0.5, 0.85, 1, 0.22 + 0.1 * Math.sin(this.g.time * 6)], em: 1 });
     if (this.st.stun > 0 && this.def.boss) for (let k = 0; k < 3; k++) { const a = this.g.time * 4 + k * 2.1; R.add.push(frames.spark, this.x + Math.cos(a) * 0.7, this.y + this.def.h / 13 + 0.2, this.z + Math.sin(a) * 0.3, { ay: 0.5, s: 0.45, col: [1, 0.95, 0.5, 1], em: 1 }); }
@@ -569,6 +626,47 @@ export class Thunderhide extends Boss {
   }
 }
 
+export class StormEagle extends Boss {
+  constructor(g, x, z) { super(g, x, z, 'stormEagle'); this.lift = 0; }
+  onPhase2() { const g = this.g; g.sound.sfx('roar'); g.shake = 0.5; g.ui.toast('The Storm Eagle screams. The sky darkens over the aerie.', 'stormPlume'); this.state = 'boltW'; this.stT = 0; this.mkBolts(this.g.nearestParty(this.x, this.z, 40) || g.hero); }
+  mkBolts(tgt) { const g = this.g, n = this.phase === 2 ? 7 : 4; this.bolts = []; for (let i = 0; i < n; i++) { const a = rand(0, TAU), r = i === 0 ? 0 : rand(1.2, 3.8); const x = tgt.x + Math.cos(a) * r, z = tgt.z + Math.sin(a) * r; this.bolts.push({ x, z }); g.fx.telegraph(x, g.world.groundAt(x, z), z, 1.0, 1.0); } }
+  think(dt, tgt) {
+    const g = this.g, F = this.def.fly;
+    const up = (k = 2) => { this.lift += (F + Math.sin(g.time * 2.4) * 0.2 - this.lift) * Math.min(1, dt * k); };
+    switch (this.state) {
+      case 'idle': case 'chase': {
+        up(); this.anim = 'walk';
+        const a = g.time * 0.9, tx = tgt.x + Math.cos(a) * 4, tz = tgt.z + Math.sin(a) * 2.6 - 1;
+        const dx = tx - this.x, dz = tz - this.z, l = Math.hypot(dx, dz) || 1; this.face(tgt.x - this.x, tgt.z - this.z);
+        this.move((dx / l) * this.speed * Math.min(1, l / 2) * dt, (dz / l) * this.speed * Math.min(1, l / 2) * dt);
+        if (this.cd <= 0) {
+          const opts = this.phase === 2 ? ['swoop', 'bolt', 'swoop', 'feathers'] : ['swoop', 'feathers', 'bolt'];
+          const next = opts[this.pattern++ % opts.length]; this.state = next + 'W'; this.stT = 0;
+          if (next === 'swoop') { const d = Math.hypot(tgt.x - this.x, tgt.z - this.z) || 1; this.sdx = (tgt.x - this.x) / d; this.sdz = (tgt.z - this.z) / d; g.fx.lineTele(this.x, this.y, this.z, this.sdx, this.sdz, Math.min(11, d + 3), 0.8); g.sound.sfx('roar', 0.5); }
+          if (next === 'bolt') this.mkBolts(tgt);
+        }
+        break;
+      }
+      case 'swoopW': up(); this.anim = 'walk'; this.animT += dt * 2; this.face(this.sdx, this.sdz); if (this.stT > 0.8) { this.state = 'swoop'; this.stT = 0; this.hitSet = new Set(); g.sound.sfx('rush'); } break;
+      case 'swoop': {
+        this.anim = 'dive'; this.lift = Math.max(0.5, this.lift - dt * 9);
+        const ok = this.move(this.sdx * 12 * dt, this.sdz * 12 * dt);
+        if (Math.random() < 0.6) g.fx.add({ x: this.x, y: this.y + this.lift + 0.6, z: this.z, life: 0.4, frame: 'glow', s: 0.8, s1: 0.1, col: [0.5, 0.85, 1, 0.7] });
+        for (const p of g.party) if (p.state !== 'down' && !this.hitSet.has(p) && this.dist(p) < this.r + p.r + 0.4 && this.lift < 1.4) { this.hitSet.add(p); g.damage(p, this.dmg * 1.25, { src: this, kb: 8, elem: 'storm' }); }
+        if (!ok || this.stT > 0.95) { this.state = 'perch'; this.stT = 0; g.shake = 0.3; g.fx.slam(this.x, this.y, this.z); g.sound.sfx('stone'); }
+        break;
+      }
+      case 'perch': this.anim = 'perch'; this.lift = Math.max(0, this.lift - dt * 6); if (this.stT > (this.phase === 2 ? 1.3 : 1.9)) { if (this.phase === 2 && !this.second) { this.second = true; const d = Math.hypot(tgt.x - this.x, tgt.z - this.z) || 1; this.sdx = (tgt.x - this.x) / d; this.sdz = (tgt.z - this.z) / d; this.state = 'swoopW'; this.stT = 0.35; g.fx.lineTele(this.x, this.y, this.z, this.sdx, this.sdz, 9, 0.45); } else { this.second = false; this.state = 'rise'; this.stT = 0; } } break;
+      case 'rise': this.anim = 'walk'; up(3); if (this.stT > 0.7) this.end(this.phase === 2 ? 0.6 : 1.0); break;
+      case 'boltW': up(); this.anim = 'attack'; if (this.stT > 1.0) { for (const b of this.bolts) { g.fx.skyBolt(b.x, g.world.groundAt(b.x, b.z), b.z); for (const p of g.party) if (p.state !== 'down' && Math.hypot(p.x - b.x, p.z - b.z) < 1.1 + p.r) g.damage(p, 12, { elem: 'storm', kb: 3, src: { x: b.x, z: b.z } }); } g.sound.sfx('jolt'); g.shake = 0.4; this.end(1.0); } break;
+      case 'feathersW': up(); this.anim = 'attack'; if (this.stT > 0.6) { const n = this.phase === 2 ? 16 : 12, off = rand(0, 1); for (let k = 0; k < n; k++) g.spawnQuill(this, off + (k / n) * TAU, this.dmg * 0.7, 7.5, 'featherShot'); g.sound.sfx('twangBig'); this.end(1.1); } break;
+      default: this.state = 'chase';
+    }
+  }
+  end(cd) { this.state = 'chase'; this.stT = 0; this.cd = cd; }
+  frameName() { const a = this.active ? this.anim : 'perch'; if (a === 'dive' || a === 'perch') return `stormEagle_side_${a}`; return super.frameName(); }
+}
+
 export class Cindermaw extends Boss {
   constructor(g, x, z) { super(g, x, z, 'cindermaw'); }
   onPhase2() { const g = this.g; this.state = 'roar'; this.stT = 0; g.sound.sfx('roar'); g.shake = 0.6; g.ui.toast('Cindermaw’s mane flares white-hot!', 'el_fire'); g.spawnEnemy('wisp', this.x - 3, this.z + 2); g.spawnEnemy('wisp', this.x + 3, this.z + 2); }
@@ -660,7 +758,7 @@ export class Projectile {
     const pool = this.hostile ? g.party : g.enemies;
     for (const e of pool) {
       if (e.dead || e.state === 'down' || this.hit.has(e) || (e.def?.boss && !e.active)) continue;
-      if (Math.hypot(e.x - this.x, e.z - this.z) < e.r + this.rad && Math.abs(e.y + (e.lift || 0) + 0.6 - this.y) < 1.6) {
+      if (Math.hypot(e.x - this.x, e.z - this.z) < e.r + this.rad && Math.abs(e.y + (e.lift || 0) + 0.6 - this.y) < 1.6 + (e.lift || 0) * 0.6) {
         this.hit.add(e); this.onHit?.(this, e);
         if (!this.pierce) { this.dead = true; return; }
       }

@@ -6,13 +6,14 @@ import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { FX } from './fx.js';
 import { UI } from './ui.js';
-import { Hero, Companion, NPC, Enemy, QuillKing, Thunderhide, Cindermaw, Projectile, Pickup } from './entities.js';
-import { ITEMS, FORMULAS, WEAPONS, IMBUES, POWERS, ELEMENTS } from './data.js';
+import { Hero, Companion, NPC, Enemy, QuillKing, Thunderhide, Cindermaw, StormEagle, Projectile, Pickup } from './entities.js';
+import { ITEMS, FORMULAS, WEAPONS, IMBUES, POWERS, ELEMENTS, TRADES } from './data.js';
 import { clamp, rand, lerp } from './math.js';
 
 const SAVE_KEY = 'qab_save_v2', SET_KEY = 'qab_settings_v1';
-const CAMPS = { village: { x: 18.5, z: 54.4 }, ruins: { x: 15.5, z: 17.2 } };
-const BOSSES = { quillking: QuillKing, thunderhide: Thunderhide, cindermaw: Cindermaw };
+const CAMPS = { village: { x: 18.5, z: 54.4 }, ruins: { x: 15.5, z: 17.2 }, hornhill: { x: 49.5, z: 54.4 }, terrace: { x: 39.5, z: 26.6 } };
+const BOSSES = { quillking: QuillKing, thunderhide: Thunderhide, cindermaw: Cindermaw, stormEagle: StormEagle };
+const campFor = (x, z) => Object.entries(CAMPS).sort((a, b) => Math.hypot(a[1].x - x, a[1].z - z) - Math.hypot(b[1].x - x, b[1].z - z))[0][0];
 
 export class Game {
   constructor() {
@@ -21,11 +22,13 @@ export class Game {
     this.R.setAtlases(ta.canvas, sa.canvas);
     this.input = new Input(document.getElementById('touch'));
     this.input.onTap = (x, y) => this.worldTap(x, y);
+    this.input.onTwoFinger = () => { if (this.mode !== 'play' || this.ui.lines || this.ui.forgeOpen || this.ui.cinematic) return; if (this.ui.ringOpen) this.ui.closeRing(); else this.ui.openRing(); };
+    this.timeScale = 1; this.ghosts = [];
     this.sound = new Sound();
     this.fx = new FX(this);
     this.ui = new UI(this);
     this.time = 0; this.shake = 0; this.hitstop = 0; this.mode = 'title'; this.floaters = [];
-    this.settings = Object.assign({ music: true, sfx: true, quality: matchMedia('(pointer: coarse)').matches ? 'med' : 'high' }, JSON.parse(localStorage.getItem(SET_KEY) || '{}'));
+    this.settings = Object.assign({ ringLive: false, music: true, sfx: true, quality: matchMedia('(pointer: coarse)').matches ? 'med' : 'high' }, JSON.parse(localStorage.getItem(SET_KEY) || '{}'));
     this.applySettings();
     this.state = this.defaultState();
     this.buildLevel();
@@ -35,7 +38,7 @@ export class Game {
     return {
       level: 1, xp: 0, inv: { ash: 3, emberMoss: 3, herb: 2, water: 3 }, weapons: ['quillKnife'], equipped: 'quillKnife', imbues: {},
       formulas: { fireball: { lvl: 1, xp: 0 }, mend: { lvl: 1, xp: 0 } }, quick: 'fireball', powers: [], power: null, flags: {}, chests: {}, party: [],
-      stats: { kills: 0, crafted: 0, casts: 0, time: 0 }, camp: 'village', pos: { x: 18.5, z: 58.5 }, hp: {},
+      stats: { kills: 0, crafted: 0, casts: 0, time: 0 }, camp: 'village', pos: { x: 18.5, z: 58.5 }, hp: {}, bonusHp: 0,
     };
   }
   setSetting(k, v) { this.settings[k] = v; localStorage.setItem(SET_KEY, JSON.stringify(this.settings)); this.applySettings(); }
@@ -61,7 +64,7 @@ export class Game {
     for (const it of w.interact) {
       if (it.type === 'boulder' && f.boulderBroken) continue;
       const o = { ...it, y: w.groundAt(it.x, it.z) };
-      if (it.type === 'npc') { if (it.id === 'willow' && this.state.party.includes('willow')) continue; o.ent = new NPC(this, it.x, it.z, it.id, it.wander); this.npcs.push(o.ent); }
+      if (it.type === 'npc') { if (it.id === 'willow' && this.state.party.includes('willow')) continue; o.ent = new NPC(this, it.x, it.z, it.id, it.wander, it.sprite); this.npcs.push(o.ent); }
       if (it.type === 'node') o.ready = true;
       this.interact.push(o);
     }
@@ -89,6 +92,7 @@ export class Game {
     this.companions.push(c);
     if (!silent) { if (!this.state.party.includes(kind)) this.state.party.push(kind); this.ui.buildParty(); }
   }
+  heroMaxHp() { return 80 + (this.state.level - 1) * 10 + (this.state.bonusHp || 0); }
   nextXp() { return Math.round(18 * Math.pow(this.state.level, 1.55)); }
 
   // ------------------------------------------------------------ FLOW
@@ -101,7 +105,7 @@ export class Game {
   start(intro) {
     this.mode = 'play'; this.sound.init();
     document.body.classList.add('playing');
-    this.hero.maxHp = 80 + (this.state.level - 1) * 10; this.hero.hp = this.state.hp.quill ? Math.min(this.hero.maxHp, this.state.hp.quill) : this.hero.maxHp;
+    this.hero.maxHp = this.heroMaxHp(); this.hero.hp = this.state.hp.quill ? Math.min(this.hero.maxHp, this.state.hp.quill) : this.hero.maxHp;
     this.R.cam.x = this.hero.x; this.R.cam.z = this.hero.z; this.R.cam.y = this.hero.y;
     this.R.post.fade = 0;
     if (intro) setTimeout(() => this.ui.dialog([
@@ -125,6 +129,11 @@ export class Game {
     this.state.inv[item] = (this.state.inv[item] || 0) + n;
     if (pickup) { this.sound.sfx('pickup'); this.floater(this.hero.x, this.hero.y + 2, this.hero.z, `+${n} ${ITEMS[item].name}`, '#f4e6b0', false); }
   }
+  trade(t) {
+    if (!this.has(t.give)) return;
+    this.take(t.give); for (const [k, n] of Object.entries(t.get)) this.give(k, n);
+    this.sound.sfx('pickup'); this.ui.toast(`Traded for ${Object.entries(t.get).map(([k, n]) => `${n} ${ITEMS[k].name}`).join(' + ')}`, Object.keys(t.get)[0]);
+  }
   craft(r) {
     if (!this.has(r.cost) || this.state.weapons.includes(r.id)) return;
     this.take(r.cost); this.state.weapons.push(r.id); this.state.stats.crafted++;
@@ -142,10 +151,10 @@ export class Game {
   }
 
   // ------------------------------------------------------------ COMBAT
-  nearestEnemy(x, z, range, from) {
+  nearestEnemy(x, z, range, from, grounded) {
     let best = null, bd = range;
     for (const e of this.enemies) {
-      if (e.dead || (e.def.boss && !e.active)) continue;
+      if (e.dead || (e.def.boss && !e.active) || (grounded && e.lift > 1.1)) continue;
       const d = Math.hypot(e.x - x, e.z - z);
       if (d < bd && (!from || this.world.los(from.x, from.z, e.x, e.z))) { bd = d; best = e; }
     }
@@ -162,6 +171,7 @@ export class Game {
       if (e.dead || hitSet.has(e) || (e.def.boss && !e.active)) continue;
       const dx = e.x - a.x, dz = e.z - a.z, d = Math.hypot(dx, dz);
       if (d > range + e.r || Math.abs(e.y - a.y) > 1.6) continue;
+      if (e.lift > 1.1) { if (!this.tooHighT || this.time - this.tooHighT > 1.5) { this.tooHighT = this.time; this.floater(e.x, e.y + e.lift + 1, e.z, 'Too high!', '#a8d8ff', false); } continue; }
       if (arc < 6 && d > e.r + 0.25 && (dx * a.fx + dz * a.fz) / d < Math.cos(arc / 2)) continue;
       hitSet.add(e);
       const w = WEAPONS[this.state.equipped];
@@ -180,7 +190,13 @@ export class Game {
   }
   damage(t, amt, o = {}) {
     if (t.dead || (t.party && (t.state === 'down' || t.hp <= 0))) return;
-    if (t.party && t.iframes > 0) return;
+    if (t.party && t.iframes > 0) {
+      if (t === this.hero && t.act === 'dash' && !t.perfectDone && !o.dot) {
+        t.perfectDone = true; t.gauge = 1; t.sp = Math.min(t.maxSp, t.sp + 20); this.timeScale = 0.3; this.slowT = 0.55;
+        this.floater(t.x, t.y + 2.2, t.z, 'PERFECT!', '#a8f0ff', true); this.sound.sfx('frost'); this.R.post.flash = [0.6, 0.85, 1, 0.25];
+      }
+      return;
+    }
     const fx = this.fx, y = t.y + (t.lift || 0) + 1.1;
     if (t.enemy) {
       const d = t.def;
@@ -232,7 +248,7 @@ export class Game {
     const s = this.state; s.xp += n;
     while (s.xp >= this.nextXp()) {
       s.xp -= this.nextXp(); s.level++;
-      this.hero.maxHp += 10; for (const c of this.companions) c.maxHp += 7;
+      this.hero.maxHp = this.heroMaxHp(); for (const c of this.companions) c.maxHp += 7;
       for (const m of this.party) if (m.state !== 'down') m.hp = m.maxHp;
       this.sound.sfx('level'); this.ui.toast(`Level up! Quill is now Lv ${s.level}.`, 'portrait_quill');
       this.floater(this.hero.x, this.hero.y + 2.2, this.hero.z, 'LEVEL UP', '#ffe070', true);
@@ -246,7 +262,11 @@ export class Game {
     const dmg = (w.dmg + (this.state.level - 1) * 1.5) * power;
     let dx = h.fx, dz = h.fz;
     if (tgt) { const l = Math.hypot(tgt.x - h.x, tgt.z - h.z) || 1; dx = (tgt.x - h.x) / l; dz = (tgt.z - h.z) / l; h.face(dx, dz); }
-    const sp = charged ? 24 : 17;
+    const sp = charged ? 24 : 17, base = Math.atan2(dz, dx);
+    for (const off of w.spread ? [-0.17, 0, 0.17] : [0]) { const ddx = Math.cos(base + off), ddz = Math.sin(base + off); this.arrow(h, ddx, ddz, sp, charged, elem, c, dmg, full); }
+    this.sound.sfx(charged ? 'twangBig' : 'twang');
+  }
+  arrow(h, dx, dz, sp, charged, elem, c, dmg, full) {
     this.projectiles.push(new Projectile(this, {
       x: h.x + dx * 0.5, y: h.y + 0.95, z: h.z + dz * 0.5, vx: dx * sp, vy: 0, vz: dz * sp, frame: 'arrow', s: charged ? 1.4 : 1.1, rot: Math.atan2(-dx, -dz), rad: charged ? 0.55 : 0.4, life: charged ? 0.7 : 0.6, pierce: charged,
       col: elem !== 'none' ? [0.75 + c[0] * 0.4, 0.75 + c[1] * 0.4, 0.75 + c[2] * 0.4, 1] : null, glowCol: elem !== 'none' || charged ? [...(elem !== 'none' ? c : [1, 0.95, 0.7]), 0.55] : null, glowS: 0.6, light: elem !== 'none' ? c : null,
@@ -254,13 +274,12 @@ export class Game {
       onHit: (p, e) => this.damage(e, dmg, { type: 'pierce', elem, src: p, kb: charged ? 4 : 2, full, burn: elem === 'fire' && charged }),
       onEnd: (p) => this.fx.add({ x: p.x, y: p.y, z: p.z, life: 0.2, frame: 'spark', s: 0.6, col: [1, 1, 1, 1] }),
     }));
-    this.sound.sfx(charged ? 'twangBig' : 'twang');
   }
-  spawnQuill(src, a, dmg, speed) {
+  spawnQuill(src, a, dmg, speed, frame = 'arrow') {
     const dx = Math.cos(a), dz = Math.sin(a), hostile = !!src.enemy;
     this.projectiles.push(new Projectile(this, {
       x: src.x + dx * (src.r + 0.2), y: src.y + (hostile ? 0.6 + src.r * 0.4 : 0.9), z: src.z + dz * (src.r + 0.2), vx: dx * speed, vy: 0, vz: dz * speed,
-      frame: 'arrow', s: 1.0, rot: Math.atan2(-dx, -dz), rad: 0.35, life: hostile ? 1.1 : 0.7, hostile,
+      frame, s: 1.0, rot: Math.atan2(-dx, -dz), rad: 0.35, life: hostile ? 1.1 : 0.7, hostile,
       onHit: (p, e) => this.damage(e, dmg, { type: 'pierce', src: p, kb: 2 }),
     }));
   }
@@ -345,6 +364,7 @@ export class Game {
     if (id === 'fangRush') h.startRush();
     else if (id === 'quillBurst') { h.act = 'burst'; h.actT = 0; h.burstDone = false; this.sound.sfx('cast'); }
     else if (id === 'thunderStomp') { h.act = 'stomp'; h.actT = 0; h.stompDone = false; this.sound.sfx('dash'); }
+    else if (id === 'stormCall') { h.act = 'cast'; h.actT = 0; this.fx.castCircle(h, 'storm'); this.sound.sfx('cast'); h.onCastDone = () => this.stormCall(h); }
   }
   quillBurst(h) {
     const n = 16, dmg = 9 + this.state.level * 1.5, off = rand(0, 1);
@@ -357,6 +377,12 @@ export class Game {
     for (const e of this.enemies) { if (e.dead || (e.def.boss && !e.active)) continue; if (Math.hypot(e.x - h.x, e.z - h.z) < r + e.r) this.damage(e, 14 + this.state.level * 2, { type: 'blunt', elem: 'storm', src: h, kb: 6, stun: 1.6, full: true }); }
     const b = this.interact.find((i) => i.type === 'boulder');
     if (b && Math.hypot(b.x - h.x, b.z - h.z) < 3.6) this.breakBoulder();
+  }
+  stormCall(h) {
+    const targets = this.enemies.filter((e) => !e.dead && (!e.def.boss || e.active) && Math.hypot(e.x - h.x, e.z - h.z) < 9.5);
+    this.R.post.flash = [0.7, 0.9, 1, 0.18]; this.shake = 0.6; this.sound.sfx('jolt'); this.sound.sfx('boom');
+    if (!targets.length) for (let k = 0; k < 4; k++) this.fx.skyBolt(h.x + rand(-4, 4), h.y, h.z + rand(-3, 3));
+    targets.forEach((e, k) => setTimeout(() => { if (e.dead) return; this.fx.skyBolt(e.x, e.y, e.z); this.damage(e, 18 + this.state.level * 2.2, { elem: 'storm', src: h, kb: 2, stun: 1.2, full: true }); }, k * 70));
   }
   breakBoulder() {
     const w = this.world; w.breakBoulder(); this.state.flags.boulderBroken = true; this.rebuildStatic();
@@ -410,20 +436,31 @@ export class Game {
       const lines = {
         quillking: [N('The Great Quillback curls into itself and goes still. Its spirit brushes past you — and your skin prickles with a thousand quills.'), Q('Thank you, Grandfather Porcupine. I’ll waste nothing you gave.'), N('Quill Burst is yours. Tap ⚡ to loose it. Swap powers any time in the Ring ◈ → Powers.')],
         thunderhide: [N('Old Thunderhide sinks to its knees. The storm leaves its eyes, and they are only tired now.'), Q('Rest, Old One. Your bone will be my bow. I’ll carry you with me.'), N('Thunder Stomp is yours — it can shatter the boulders sealing the old stair.'), N('Take the Thunderhide Bone and Horn to Flint at Ember Creek. He can carve your bow.')],
+        stormEagle: [N('The Storm Eagle folds its wings and settles on the old nest. The blue fire in it dims to a gentle glow, then lifts away on the wind.'), Q('Fly free, grandmother of storms. I\u2019ll call you only when I need you.'), N('Storm Call is yours: lightning strikes every foe around you. The Storm Plume it left could fletch a fine bow \u2014 ask Flint.')],
         cindermaw: [N('Cindermaw crumbles into a drift of glowing cinders. A blazing mote leaps into your chest.'), Q('It’s… in me. I can feel the rush.'), N('Fang Rush is yours. Try it on the fused wall on the east side of the cliff houses.')],
       }[b.type];
-      this.ui.powerGet(pw, () => this.ui.dialog(lines, () => this.save()));
+      this.ui.powerGet(pw, () => this.ui.dialog(lines, () => { this.save(); this.maybeEnd(); }));
     }, 1300);
   }
 
   // ------------------------------------------------------------ INTERACTION & STORY
+  // what can be used right now? (no empty plants, read signs or resting while foes are close)
+  canUse(it) {
+    const s = this.state;
+    if (it.type === 'chest' && s.chests[it.id]) return false;
+    if (it.type === 'crack' && s.flags.crackBroken) return false;
+    if (it.type === 'node' && !it.ready) return false;
+    if (it.type === 'tome' && s.formulas[it.formula]) return false;
+    if (it.type === 'cage' && s.party.includes('bone')) return false;
+    if (this.inCombat && !['boulder', 'crack', 'cage'].includes(it.type)) return false;
+    return true;
+  }
   worldTap(cx, cy) {
     if (this.mode !== 'play' || this.ui.modal || this.wiping) return false;
     const h = this.hero; let best = null, bd = 56;
     for (const it of this.interact) {
       if (Math.hypot(it.x - h.x, it.z - h.z) > 2.8 || Math.abs((it.y ?? 0) - h.y) > 1.2) continue;
-      if (it.type === 'chest' && this.state.chests[it.id]) continue;
-      if (it.type === 'node' && !it.ready) continue;
+      if (!this.canUse(it)) continue;
       const p = this.R.project(it.x, (it.y ?? 0) + (it.type === 'npc' ? 1.1 : 0.4), it.z);
       const d = Math.hypot(p[0] * innerWidth - cx, p[1] * innerHeight - cy);
       if (d < bd) { bd = d; best = it; }
@@ -441,7 +478,7 @@ export class Game {
       case 'npc': return this.talk(it.id);
       case 'sign': return ui.dialog([it.text]);
       case 'forge': if (!f.metSmith) return this.talk('smith'); this.sound.sfx('ui'); return ui.openForge();
-      case 'campfire': return this.rest(it);
+      case 'campfire': return this.askRest(it);
       case 'node': {
         if (!it.ready) { ui.toast('Picked clean. It will grow back after you rest at a fire.', it.item); return; }
         const n = it.item === 'quill' ? 4 : it.item === 'rime' || it.item === 'amber' ? 1 + (Math.random() < 0.5 ? 1 : 0) : 2;
@@ -474,7 +511,7 @@ export class Game {
         const lines = [`Inside the bundle: ${loot.map(([k, n]) => `${n} ${ITEMS[k].name}`).join(', ')}.`];
         if (it.formula && !s.formulas[it.formula]) { s.formulas[it.formula] = { lvl: 1, xp: 0 }; lines.push(`Painted inside the lid: ${FORMULAS[it.formula].name}! (Amber + Spring Water — lightning that leaps between foes.)`); }
         this.fx.sparkle(it.x, it.y + 0.5, it.z, [1, 0.9, 0.4]);
-        return ui.dialog(lines, () => { this.save(); if (it.id === 'alcove' && !f.sliceDone) { f.sliceDone = true; this.sound.play('victory'); setTimeout(() => ui.endCard(s.stats), 400); } });
+        return ui.dialog(lines, () => { this.save(); this.maybeEnd(); });
       }
       case 'crack': {
         if (s.powers.includes('fangRush')) { this.state.power = 'fangRush'; h.face(1, 0); this.usePower('fangRush'); return; }
@@ -485,6 +522,11 @@ export class Game {
         return ui.dialog(['Great boulders, fallen across the old stair. They won’t budge.', 'You’d need the strength of a stampede. Grandmother said Old Thunderhide grazes in the meadow east of the trail…']);
       }
     }
+  }
+  maybeEnd() {
+    const s = this.state, f = s.flags;
+    if (f.sliceDone || !s.chests.alcove || !['quillBurst', 'thunderStomp', 'fangRush', 'stormCall'].every((p) => s.powers.includes(p))) return;
+    f.sliceDone = true; this.sound.play('victory'); setTimeout(() => this.ui.endCard(s.stats), 400);
   }
   talk(id) {
     const s = this.state, f = s.flags, ui = this.ui;
@@ -527,15 +569,36 @@ export class Game {
         Fl('And if you ever bring me Old Thunderhide’s rib and horn, I’ll string you a bow. Use my carving stump when you’re ready.'),
       ]);
     }
+    if (id === 'hunter') {
+      const T = (t) => ({ who: 'Tamarack the Hunter', text: t, icon: 'portrait_hunter' });
+      const q = f.questFeathers || 0;
+      if (q === 0) return ui.dialog([T('Ember Creek\u2019s quill-shooter! Welcome to Hornhill.'), T('The storm has driven the Crag Hawks mad. They dive at our children from the terraces. Your knife won\u2019t reach them up there \u2014 but arrows will.'), T('Bring me five Hawk Feathers. I\u2019ll string you a bear-claw necklace my grandfather wore. It will make you harder to kill.')], () => { f.questFeathers = 1; ui.toast('New task: bring Tamarack 5 Hawk Feathers.', 'feather'); });
+      if (q === 1 && (s.inv.feather || 0) >= 5) return ui.dialog([T('Five! Clean ones, too. Here \u2014 this was my grandfather\u2019s.'), { who: '', text: 'You receive the Bear-Claw Necklace. Max HP +20!' }], () => { s.inv.feather -= 5; f.questFeathers = 2; s.bonusHp = (s.bonusHp || 0) + 20; this.hero.maxHp = this.heroMaxHp(); this.hero.hp = this.hero.maxHp; this.sound.sfx('level'); this.ui.buildParty(); this.save(); });
+      if (q === 1) return ui.dialog([T(`Still need ${5 - (s.inv.feather || 0)} more Hawk Feathers. Wait for them to dive, or shoot them out of the sky.`)]);
+      if (!f.dead_stormEagle) return ui.dialog([T('The Storm Eagle nests above the falls. She isn\u2019t evil \u2014 she\u2019s hurting. When she swoops, she has to land. That\u2019s your moment.')]);
+      return ui.dialog([T('The skies are quiet again. You hunt like your mother did.')]);
+    }
+    if (id === 'trader') {
+      if (!f.metTrader) { f.metTrader = true; return ui.dialog([{ who: 'Old Sorrel', text: 'Hides, fangs, bones, shells \u2014 I trade for all of it. Fair trades only at Hornhill.', icon: 'portrait_trader' }], () => ui.openTrade()); }
+      this.sound.sfx('ui'); return ui.openTrade();
+    }
     const lines = {
+      kid: ['Pip: Did you see the watchtower? I climbed it once! Then I got in trouble.', 'Pip: The waterfall goes down three steps, like stairs for a giant!'],
       villager: ['Fern: The creek’s been warm all week. Warm! This late in the year!', 'Fern: Red creek clay is good for Hardball, if you know the recipe.', 'Fern: Fallen logs in the Ashwood are full of shed quills. Porcupines rub against them.'],
       villager2: ['Otter: I saw a wisp near the cliff houses. Fire went right through it. Flint says frost does the trick.', 'Otter: Rest at a fire and the plants grow back. Grandmother says the land is generous if you are.'],
     }[id] || ['…'];
     ui.dialog([lines[Math.floor(Math.random() * lines.length)]]);
   }
+  askRest(it) {
+    if (this.enemies.some((e) => !e.dead && (!e.def.boss || e.active) && Math.hypot(e.x - it.x, e.z - it.z) < 9)) { this.ui.toast('You can\u2019t rest with foes nearby.', 'leaf'); this.sound.sfx('deny'); return; }
+    this.ui.choice('Rest by the fire? Your party heals and the game is saved \u2014 but the plants regrow and foes return to the land.', [
+      { label: 'Rest & Save', fn: () => this.rest(it) },
+      { label: 'Not now', fn: () => {} },
+    ]);
+  }
   rest(it) {
     const s = this.state;
-    s.camp = it.z < 30 ? 'ruins' : 'village';
+    s.camp = campFor(it.x, it.z);
     for (const m of this.party) { m.state = m.state === 'down' ? 'follow' : m.state; m.hp = m.maxHp; m.st.burn = 0; m.rot = 0; m.alpha = 1; }
     this.hero.sp = this.hero.maxSp;
     for (const i of this.interact) if (i.type === 'node') i.ready = true;
@@ -557,6 +620,7 @@ export class Game {
     this.ui.toast('Quill falls…', 'portrait_quill');
     setTimeout(() => {
       const c = CAMPS[this.state.camp] || CAMPS.village;
+      this.timeScale = 1;
       const h = this.hero; h.x = c.x; h.z = c.z; h.y = this.world.groundAt(c.x, c.z); h.hp = h.maxHp; h.act = null; h.trail = []; h.st.burn = 0; h.lift = 0; h.sp = h.maxSp;
       for (const m of this.companions) { m.x = c.x + rand(-1, 1); m.z = c.z + 0.8; m.y = h.y; m.hp = m.maxHp; m.state = 'follow'; m.rot = 0; m.alpha = 1; }
       if (this.activeBoss) this.endBoss(this.activeBoss);
@@ -587,16 +651,21 @@ export class Game {
     this.R.post.flash[3] = Math.max(0, this.R.post.flash[3] - dt * 1.5);
     if (this.mode === 'title') { const c = this.R.cam; c.x = 18.5 + Math.sin(this.time * 0.07) * 6; c.z = 49 + Math.sin(this.time * 0.05) * 4; c.y = 0; this.ambient(dt); this.fx.update(dt); inp.endFrame(); return; }
     if (inp.btn.menu.pressed && !ui.lines && !ui.forgeOpen && !ui.cinematic) { if (ui.ringOpen) ui.closeRing(); else ui.openRing(); }
-    if (ui.modal) { inp.endFrame(); return; }
+    const ringLive = ui.ringOpen && this.settings.ringLive && !ui.lines && !ui.forgeOpen && !ui.cinematic;
+    if (ui.modal && !ringLive) { inp.endFrame(); return; }
+    if (this.slowT > 0) { this.slowT -= dt; if (this.slowT <= 0) this.timeScale = 1; }
+    dt *= this.timeScale;
+    for (const gh of this.ghosts) gh.t += dt;
+    this.ghosts = this.ghosts.filter((gh) => gh.t < 0.22);
     if (this.hitstop > 0) { this.hitstop -= dt; inp.endFrame(); return; }
     this.state.stats.time += dt;
-    this.locked = this.wiping;
+    this.locked = this.wiping || ringLive;
     const h = this.hero;
     this.nearInteract = null; let bd = 1.6;
+    this.inCombat = this.enemies.some((e) => !e.dead && (!e.def.boss || e.active) && Math.hypot(e.x - h.x, e.z - h.z) < 5);
     for (const it of this.interact) {
       if (it.type === 'npc') { it.x = it.ent.x; it.z = it.ent.z; it.y = it.ent.y; }
-      if (it.type === 'chest' && this.state.chests[it.id]) continue;
-      if (it.type === 'crack' && this.state.flags.crackBroken) continue;
+      if (!this.canUse(it)) continue;
       const d = Math.hypot(it.x - h.x, it.z - h.z) - (['forge', 'crack', 'boulder'].includes(it.type) ? 0.6 : 0) - (it.type === 'campfire' ? 0.5 : 0);
       if (d < bd && Math.abs((it.y ?? h.y) - h.y) < 1.2) { bd = d; this.nearInteract = it; }
     }
@@ -641,6 +710,7 @@ export class Game {
       if (em.kind === 'flame') { if (Math.random() < dt * 14) this.fx.flame(em.x, em.y, em.z, em.s); }
       else if (em.kind === 'campfire') { if (Math.random() < dt * 30) this.fx.flame(em.x + rand(-0.15, 0.15), em.y, em.z, 1.5); if (Math.random() < dt * 3) this.fx.smoke(em.x, em.y + 1, em.z); }
       else if (em.kind === 'smoke') { if (Math.random() < dt * 2.5) this.fx.smoke(em.x, em.y, em.z, em.s); }
+      else if (em.kind === 'mist') { if (Math.random() < dt * 9) this.fx.mist(em.x, em.y, em.z); }
     }
   }
   camera(dt) {
@@ -684,6 +754,7 @@ export class Game {
       for (const n of this.npcs) n.draw(R);
       for (const e of this.enemies) if (!e.dead || e.deathT < 0.6) e.draw(R);
       for (const m of this.companions) m.draw(R);
+      for (const gh of this.ghosts) R.alpha.push(frames[gh.f], gh.x, gh.y, gh.z, { flip: gh.flip, em: 1, col: [0.55, 0.85, 1, 0.45 * (1 - gh.t / 0.22)] });
       this.hero.draw(R);
       for (const p of this.projectiles) p.draw(R);
       for (const p of this.pickups) p.draw(R);

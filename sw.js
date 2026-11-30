@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump VERSION whenever you push changes.
-const VERSION = 'qab-v0.2.1';
+const VERSION = 'qab-v0.3.0';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/main.js', 'js/game.js', 'js/renderer.js', 'js/gl.js', 'js/math.js', 'js/pixel.js', 'js/art.js',

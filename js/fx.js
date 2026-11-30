@@ -37,6 +37,8 @@ export class FX {
   activeLights() { return this.lights.map((l) => ({ ...l, i: l.i * (1 - l.t / l.life) })); }
 
   // ---------------------------------------------------------- presets
+  mist(x, y, z) { this.add({ x: x + rand(-0.5, 0.5), y: y + rand(0, 0.3), z: z + rand(-0.1, 0.3), vx: rand(-0.3, 0.3), vy: rand(0.4, 0.9), vz: rand(0, 0.4), life: rand(0.8, 1.4), frame: 'glow', s: 0.25, s1: 0.9, col: [0.85, 0.93, 1, 0.38], mode: 'alpha' }); }
+  skyBolt(x, y, z) { for (let k = 0; k < 6; k++) this.add({ x: x + rand(-0.15, 0.15), y: y + 0.6 + k * 1.2, z, frame: 'bolt', life: 0.28, s: 0.5, rot: rand(-0.3, 0.3), col: [0.8, 0.95, 1, 1], ay: 0.5 }); this.add({ x, y: y + 0.05, z, frame: 'ring', flat: true, life: 0.35, s: 0.3, s1: 1.1, col: [0.6, 0.9, 1, 1] }); this.light(x, y + 1.5, z, [0.6, 0.9, 1], 5, 0.3, 1.6); }
   ember(x, y, z, c = [1, 0.55, 0.2]) { this.add({ x: x + rand(-0.2, 0.2), y, z: z + rand(-0.2, 0.2), vx: rand(-0.3, 0.3), vy: rand(0.8, 1.8), vz: rand(-0.3, 0.3), life: rand(0.5, 1.1), frame: 'ember', s: rand(0.6, 1.0), col: [...c, 1] }); }
   flame(x, y, z, sc = 1) {
     this.add({ x: x + rand(-0.08, 0.08) * sc, y, z, vy: rand(0.9, 1.6) * sc, vx: rand(-0.1, 0.1), life: rand(0.35, 0.6), frame: 'glow', s: 0.32 * sc, s1: 0.05, col: [1, rand(0.45, 0.7), 0.15, 0.9] });

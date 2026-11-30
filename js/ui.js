@@ -1,6 +1,6 @@
 // DOM UI: HUD, toasts, dialog, Secret of Evermore–style ring menu, carving stump, overlay numbers, banners.
 import { icons } from './art.js';
-import { ITEMS, FORMULAS, WEAPONS, RECIPES, IMBUES, POWERS, ELEMENTS, LABELS } from './data.js';
+import { ITEMS, FORMULAS, WEAPONS, RECIPES, IMBUES, POWERS, ELEMENTS, LABELS, TRADES } from './data.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -16,17 +16,20 @@ export class UI {
     this.dialogEl = $('#dialog'); this.ringEl = $('#ring'); this.forgeEl = $('#forge');
     this.dialogEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.advance(); });
     // ring controls
-    $('#ringClose').onclick = () => this.closeRing();
+    const closeBtn = $('#ringClose');
+    closeBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.closeRing(); });
     $('#ringUp').onclick = () => this.switchRing(-1);
     $('#ringDown').onclick = () => this.switchRing(1);
     $('#ringL').onclick = () => this.rotate(-1);
     $('#ringR').onclick = () => this.rotate(1);
     $('#ringAction').onclick = () => this.ringActionFn?.();
-    this.ringEl.addEventListener('pointerdown', (e) => { this.swipe = { x: e.clientX, y: e.clientY }; });
+    this.ringEl.addEventListener('pointerdown', (e) => { this.swipe = { x: e.clientX, y: e.clientY, bg: e.target === this.ringEl }; });
     this.ringEl.addEventListener('pointerup', (e) => {
-      if (!this.swipe) return; const dx = e.clientX - this.swipe.x, dy = e.clientY - this.swipe.y; this.swipe = null;
+      if (!this.swipe || this.g.input.twoFingerActive) { this.swipe = null; return; }
+      const dx = e.clientX - this.swipe.x, dy = e.clientY - this.swipe.y, bg = this.swipe.bg; this.swipe = null;
       if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) this.rotate(dx < 0 ? 1 : -1);
       else if (Math.abs(dy) > 50) this.switchRing(dy < 0 ? 1 : -1);
+      else if (bg && Math.abs(dx) < 12 && Math.abs(dy) < 12) this.closeRing();
     });
     this.forgeEl.querySelector('.close').onclick = () => this.closeForge();
     this.forgeEl.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { this.forgeTab = b.dataset.tab; this.buildForge(); g.sound.sfx('ui'); }));
@@ -101,15 +104,26 @@ export class UI {
     this.lines = lines.map((l) => (typeof l === 'string' ? { who: '', text: l } : l)); this.li = 0; this.done = done;
     this.dialogEl.classList.remove('hidden'); this.showLine();
   }
+  choice(text, options) { this.dialog([{ who: '', text, choices: options }]); }
   showLine() {
     const l = this.lines[this.li];
+    let ch = this.dialogEl.querySelector('.choices'); if (!ch) { ch = el('div', 'choices'); this.dialogEl.appendChild(ch); }
+    ch.innerHTML = '';
+    if (l.choices) l.choices.forEach((c, i) => { const b = el('button', i === 0 ? 'primary' : '', c.label); b.onpointerdown = (e) => { e.stopPropagation(); e.preventDefault(); this.pick(i); }; ch.appendChild(b); });
+    this.dialogEl.classList.toggle('has-choices', !!l.choices);
     this.dialogEl.querySelector('.who').innerHTML = l.who ? (l.icon ? img(l.icon) : '') + l.who : '';
     this.dialogEl.querySelector('.who').style.display = l.who ? '' : 'none';
     this.full = l.text; this.shown = 0; this.typeT = 0;
     this.dialogEl.querySelector('.text').textContent = '';
   }
+  pick(i) {
+    const l = this.lines?.[this.li]; if (!l?.choices) return;
+    this.g.sound.sfx('ui'); this.lines = null; this.dialogEl.classList.add('hidden'); this.done = null;
+    l.choices[i].fn?.();
+  }
   advance() {
     if (!this.lines) return;
+    if (this.lines[this.li].choices) { if (this.shown < this.full.length) { this.shown = this.full.length; this.dialogEl.querySelector('.text').textContent = this.full; } return; }
     if (this.shown < this.full.length) { this.shown = this.full.length; this.dialogEl.querySelector('.text').textContent = this.full; return; }
     this.g.sound.sfx('ui');
     this.li++;
@@ -122,7 +136,8 @@ export class UI {
       if (n !== this.shown) { this.shown = n; this.dialogEl.querySelector('.text').textContent = this.full.slice(0, n); }
     }
     const inp = this.g.input;
-    if (this.lines && (inp.btn.attack.pressed || inp.btn.confirm.pressed)) { this.advance(); inp.btn.attack.pressed = inp.btn.confirm.pressed = false; }
+    if (this.lines && this.lines[this.li]?.choices && this.shown >= this.full.length && (inp.btn.confirm.pressed || inp.btn.back.pressed)) { this.pick(inp.btn.confirm.pressed ? 0 : this.lines[this.li].choices.length - 1); inp.btn.confirm.pressed = inp.btn.back.pressed = false; }
+    else if (this.lines && (inp.btn.attack.pressed || inp.btn.confirm.pressed)) { this.advance(); inp.btn.attack.pressed = inp.btn.confirm.pressed = false; }
     else if (this.ringOpen) {
       if (inp.btn.back.pressed) this.closeRing();
       else if (inp.btn.attack.pressed || inp.btn.confirm.pressed) { inp.btn.attack.pressed = false; this.ringActionFn?.(); }
@@ -154,6 +169,7 @@ export class UI {
       { id: 'music', glyph: '♫', badge: g.settings.music ? 'on' : 'off' },
       { id: 'sfx', glyph: '♪', badge: g.settings.sfx ? 'on' : 'off' },
       { id: 'quality', glyph: '◐', badge: g.settings.quality },
+      { id: 'ringLive', glyph: '\u23F8', badge: g.settings.ringLive ? 'live' : 'pause' },
       { id: 'help', glyph: '?' },
       { id: 'title', glyph: '⌂' },
     ];
@@ -186,8 +202,11 @@ export class UI {
     const g = this.g, h = g.hero, n = Math.max(1, this.items.length);
     const R = Math.max(84, Math.min(150, Math.min(innerWidth, innerHeight) * 0.24)) * (0.6 + 0.4 * this.openT);
     const p = g.R.project(h.x, h.y + 1.0, h.z);
-    const cx = Math.max(R + 46, Math.min(innerWidth - R - 46, p[0] * innerWidth));
-    const cy = Math.max(R + 84, Math.min(innerHeight - R - 170, p[1] * innerHeight));
+    const side = innerWidth > innerHeight && innerHeight < 560;
+    this.ringEl.classList.toggle('side', side);
+    const maxX = side ? innerWidth * 0.6 - R - 40 : innerWidth - R - 46;
+    const cx = Math.max(R + 46, Math.min(maxX, p[0] * innerWidth));
+    const cy = side ? Math.max(R + 74, Math.min(innerHeight - R - 56, p[1] * innerHeight)) : Math.max(R + 84, Math.min(innerHeight - R - 170, p[1] * innerHeight));
     const step = TAU / Math.max(n, 3);
     this.itemEls.forEach((b, i) => {
       let k = i - this.rot; k = ((k % n) + n) % n; if (k > n / 2) k -= n;
@@ -196,7 +215,7 @@ export class UI {
       const sel = i === this.sel; b.classList.toggle('sel', sel);
       b.style.opacity = String(Math.max(0.35, 1 - Math.abs(k) * 0.12) * this.openT);
     });
-    const name = $('#ringName'); name.style.left = cx + 'px'; name.style.top = cy - R - 52 + 'px';
+    const name = $('#ringName'); name.style.left = cx + 'px'; name.style.top = Math.max(22, cy - R - 52) + 'px';
     const cat = $('#ringCat'); cat.style.left = cx + 'px'; cat.style.top = cy + R + 40 + 'px';
     $('#ringL').style.left = cx - R - 34 + 'px'; $('#ringL').style.top = cy + 'px';
     $('#ringR').style.left = cx + R + 34 + 'px'; $('#ringR').style.top = cy + 'px';
@@ -227,7 +246,8 @@ export class UI {
         music: ['Music', 'Toggle the score.', () => { g.setSetting('music', !g.settings.music); this.buildRing(); }],
         sfx: ['Sound', 'Toggle sound effects.', () => { g.setSetting('sfx', !g.settings.sfx); this.buildRing(); }],
         quality: ['Graphics', 'High: full shadows, depth of field and bloom. Low: best battery life.', () => { const o = ['high', 'med', 'low']; g.setSetting('quality', o[(o.indexOf(g.settings.quality) + 1) % 3]); this.buildRing(); }],
-        help: ['How to play', 'Left thumb: move. Strike/Shoot: attack (let the gauge fill for full power; hold to charge). Dash: dodge. Flask: cast your quick formula. ⚡: your readied beast power (uses Spirit). Tap anything nearby to use it. In this ring: spin with ◀ ▶ or a swipe, change rings with ▲ ▼.', null],
+        ringLive: ['Ring menu: pause or live', 'Pause: the world freezes while this ring is open (classic Mana/Evermore). Live: the world keeps moving \u2014 riskier, faster.', () => { g.setSetting('ringLive', !g.settings.ringLive); this.buildRing(); }],
+        help: ['How to play', 'Left thumb: move. Strike/Shoot: attack (let the gauge fill for full power; hold to charge). Dash: dodge through foes \u2014 dodge at the last instant for a PERFECT dodge, and press Strike right after a dash for a Dash Strike. Flask: cast your quick formula. ⚡: your readied beast power (uses Spirit). Tap anything nearby to use it. Open this ring with ◈ or a two-finger drag. Spin it with ◀ ▶ or a swipe, change rings with ▲ ▼, tap outside to close.', null],
         title: ['Title screen', 'Return to the title. Progress is kept from your last rest.', () => { this.closeRing(); g.toTitle(); }],
       };
       const m = map[it.id]; name = m[0]; desc = m[1]; if (m[2]) { act.style.display = ''; act.textContent = it.id === 'title' ? 'Return' : 'Change'; this.ringActionFn = m[2]; }
@@ -237,12 +257,25 @@ export class UI {
   }
 
   // ------------------------------------------------------------ CARVING STUMP (crafting)
-  openForge() { this.forgeOpen = true; this.forgeEl.classList.remove('hidden'); this.buildForge(); }
+  openForge() { this.forgeMode = 'forge'; this.forgeOpen = true; this.forgeEl.classList.remove('hidden'); this.forgeEl.querySelector('h2').innerHTML = 'Flint\u2019s Carving Stump'; this.forgeEl.querySelector('.tabs').style.display = ''; this.buildForge(); }
+  openTrade() { this.forgeMode = 'trade'; this.forgeOpen = true; this.forgeEl.classList.remove('hidden'); this.forgeEl.querySelector('h2').innerHTML = 'Old Sorrel\u2019s Trades'; this.forgeEl.querySelector('.tabs').style.display = 'none'; this.buildForge(); }
   closeForge() { this.forgeOpen = false; this.forgeEl.classList.add('hidden'); this.g.sound.sfx('ui'); }
   buildForge() {
     const g = this.g, s = g.state, body = this.forgeEl.querySelector('.body');
     this.forgeEl.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === this.forgeTab));
     body.innerHTML = '';
+    if (this.forgeMode === 'trade') {
+      for (const t of TRADES) {
+        const row = el('div', 'row');
+        const gets = Object.entries(t.get).map(([k, n]) => `<span class="chip">${img(k)}\u00d7${n} ${ITEMS[k].name}</span>`).join(' ');
+        row.innerHTML = `<div class="ic">${img(Object.keys(t.get)[0])}</div><div class="mid"><div class="costs">${costHtml(t.give, s.inv)}</div><div class="ds">\u2192 ${gets}</div></div>`;
+        const b = el('button', 'act', 'Trade'); b.disabled = !g.has(t.give);
+        b.onclick = () => { g.trade(t); this.buildForge(); };
+        row.appendChild(b); body.appendChild(row);
+      }
+      body.appendChild(el('p', 'hint', 'Sorrel always has more. Hunt, trade, carve.'));
+      return;
+    }
     if (this.forgeTab === 'craft') {
       for (const r of RECIPES) {
         const w = WEAPONS[r.id], owned = s.weapons.includes(r.id), can = g.has(r.cost);
@@ -282,7 +315,7 @@ export class UI {
   endCard(stats) {
     this.cinematic = true;
     const c = $('#endcard'), t = Math.floor(stats.time);
-    c.querySelector('.stats').innerHTML = `Time ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} • Foes felled ${stats.kills} • Formulas cast ${stats.casts} • Weapons carved ${stats.crafted} • Powers ${this.g.state.powers.length}/3`;
+    c.querySelector('.stats').innerHTML = `Time ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} • Foes felled ${stats.kills} • Formulas cast ${stats.casts} • Weapons carved ${stats.crafted} • Powers ${this.g.state.powers.length}/4`;
     c.classList.remove('hidden');
     c.querySelector('button').onclick = () => { c.classList.add('hidden'); this.cinematic = false; };
   }

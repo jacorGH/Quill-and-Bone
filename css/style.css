@@ -54,7 +54,9 @@ body.playing #hud, body.playing #controls { opacity: 1; }
 #stickKnob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(244,220,160,.8), rgba(160,120,60,.6)); border: 1px solid rgba(255,240,200,.6); transform: translate(-50%,-50%); }
 .btn { position: absolute; border-radius: 50%; border: 2px solid var(--line); background: radial-gradient(circle at 40% 35%, rgba(70,50,70,.85), rgba(18,12,22,.88)); color: var(--gold2); font-size: 12px; letter-spacing: .05em; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(0,0,0,.5); touch-action: none; }
 .btn.down { transform: scale(.92); background: radial-gradient(circle at 40% 35%, rgba(120,90,60,.95), rgba(40,26,30,.95)); }
-#btnMenu { top: calc(10px + var(--st)); right: calc(10px + var(--sr)); width: 48px; height: 48px; font-size: 22px; border-radius: 8px; }
+#btnMenu { position: fixed; z-index: 17; top: calc(10px + var(--st)); right: calc(10px + var(--sr)); width: 48px; height: 48px; font-size: 22px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .5s; }
+body.playing #btnMenu { opacity: 1; pointer-events: auto; }
+#ring #ringClose { right: calc(66px + var(--sr)); }
 #pad { position: fixed; right: calc(14px + var(--sr)); bottom: calc(14px + var(--sb)); width: 210px; height: 200px; pointer-events: none; }
 #btnA { width: 92px; height: 92px; right: 6px; bottom: 6px; font-size: 14px; border-color: var(--gold); }
 #btnA b { position: absolute; right: 4px; top: 4px; background: var(--ink); border: 1px solid var(--line); border-radius: 9px; font-size: 11px; padding: 0 6px; color: #fff; }
@@ -101,7 +103,7 @@ body.playing #hud, body.playing #controls { opacity: 1; }
 #ringInfo .cost { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
 #ringInfo .cost:empty { display: none; }
 #ringAction { margin-top: 8px; padding: 8px 22px; border-radius: 3px; border: 1px solid var(--gold); background: linear-gradient(#5a4430, #2a1e18); font-size: 13px; letter-spacing: .1em; color: var(--gold2); }
-#ringClose { position: absolute; top: calc(12px + var(--st)); right: calc(12px + var(--sr)); width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 18px; color: var(--gold2); }
+#ringClose { z-index: 3; position: absolute; top: calc(12px + var(--st)); right: calc(12px + var(--sr)); width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 18px; color: var(--gold2); }
 .chip { display: inline-flex; align-items: center; gap: 3px; background: rgba(0,0,0,.45); border: 1px solid rgba(216,180,106,.35); border-radius: 10px; padding: 1px 7px 1px 3px; font-size: 11px; font-variant-numeric: tabular-nums; }
 .chip img { width: 18px; height: 18px; }
 .chip.lack { color: #ff8a7a; border-color: rgba(255,120,100,.5); }
@@ -177,3 +179,12 @@ body.playing #hud, body.playing #controls { opacity: 1; }
   #toasts { top: calc(8px + var(--st)); }
   #boss { bottom: calc(8px + var(--sb)); }
 }
+
+/* dialog choices */
+#dialog .choices { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
+#dialog .choices:empty { display: none; }
+#dialog .choices button { padding: 9px 18px; border: 1px solid var(--line); background: rgba(0,0,0,.4); border-radius: 3px; color: var(--gold2); font-size: 14px; letter-spacing: .06em; }
+#dialog .choices button.primary { border-color: var(--gold); background: linear-gradient(#6a4a2a, #2a1e18); }
+#dialog.has-choices .next { display: none; }
+/* short landscape: ring info docks right so nothing overlaps */
+#ring.side #ringInfo { left: auto; right: calc(12px + var(--sr)); bottom: auto; top: 50%; transform: translateY(-50%); width: min(38vw, 340px); }

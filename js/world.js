@@ -2,7 +2,8 @@
 import { rng, clamp } from './math.js';
 import { tiles, tileVariant } from './art.js';
 
-export const W = 36, H = 64;
+export const W = 64, H = 64;
+const E0 = 36; // first column of the eastern region (Hornhill / Sky Terraces)
 const SURF = {
   grass: { top: 'grass', side: 'cliff', lip: 'cliffLip' },
   grass2: { top: 'grass2', side: 'cliff', lip: 'cliffLip' },
@@ -34,6 +35,8 @@ export class World {
     this.crack = new Uint8Array(n);
     this.boulder = new Uint8Array(n);
     this.lodges = [];
+    this.rounds = [];
+    this.falls = [];
     this.gateClosed = false;
     this.houses = [];
     this.decor = [];       // static sprites
@@ -63,7 +66,7 @@ export class World {
     // Quill Den
     for (let z = 33; z <= 38; z++) for (let x = 2; x <= 9; x++) if (Math.hypot((x - 5.5) / 4, (z - 35.5) / 3) < 1) set(x, z, R() < 0.4 ? 'dirt' : 'ashgrass', 0);
     // cliff houses plateau
-    for (let z = 0; z <= 21; z++) for (let x = 0; x < W; x++) set(x, z, R() < 0.3 ? 'stone2' : 'stone', 2);
+    for (let z = 0; z <= 21; z++) for (let x = 0; x < E0; x++) set(x, z, R() < 0.3 ? 'stone2' : 'stone', 2);
     // Ember Creek
     for (let z = 40; z <= 42; z++) for (let x = 0; x < W; x++) set(x, z, 'water', WATER_H);
     for (let z = 40; z <= 42; z++) for (let x = 17; x <= 19; x++) set(x, z, 'logs', 0);
@@ -85,8 +88,8 @@ export class World {
       set(x, 20, 'stairs', 2); this.drop[this.i(x, 20)] = 1;
     }
     // ---- cliff houses structure (sandstone)
-    for (let x = 0; x < W; x++) { blk(x, 0, 2.2); if (x < 16 || x > 19) blk(x, 8, x < 7 || x > 28 ? 2.2 : 1.2); }
-    for (let z = 0; z <= 7; z++) for (let x = 0; x < W; x++) if (x < 7 || x > 28) blk(x, z, 2.2);
+    for (let x = 0; x < E0; x++) { blk(x, 0, 2.2); if (x < 16 || x > 19) blk(x, 8, x < 7 || x > 28 ? 2.2 : 1.2); }
+    for (let z = 0; z <= 7; z++) for (let x = 0; x < E0; x++) if (x < 7 || x > 28) blk(x, z, 2.2);
     for (let x = 16; x <= 19; x++) this.gate[this.i(x, 8)] = 1;
     for (let z = 9; z <= 21; z++) { blk(0, z, 2.0); blk(35, z, 2.0); }
     blk(15, 8, 2.2); blk(20, 8, 2.2);
@@ -99,6 +102,31 @@ export class World {
     for (let x = 2; x <= 6; x++) blk(x, 14, x === 4 ? 0.5 : 1.0);
     for (let x = 29; x <= 33; x++) if (x !== 31) blk(x, 18, 0.8 + (x % 2) * 0.5);
 
+    // ================= EAST: Hornhill village, the Sky Terraces and the Storm Aerie
+    for (let z = 0; z < H; z++) for (let x = E0; x < W; x++) {
+      if (z >= 40 && z <= 42) continue;
+      if (z >= 34) set(x, z, R() < 0.18 ? 'grass2' : 'grass', 0);
+      else if (z >= 28) set(x, z, R() < 0.25 ? 'grass2' : 'grass', 1);
+      else if (z >= 22) set(x, z, R() < 0.3 ? 'stone2' : 'grass', 2);
+      else set(x, z, R() < 0.45 ? 'stone2' : 'stone', 3);
+    }
+    for (let z = 0; z <= 13; z++) for (let x = E0; x < W; x++) blk(x, z, 2.2 + ((x * 7 + z * 3) % 5) * 0.3, 'cliff');
+    for (let z = 14; z <= 39; z++) for (const x of [W - 2, W - 1]) blk(x, z, z < 22 ? 2.6 : 2.2, 'cliff');
+    const stairs = (x0, x1, z, h) => { for (let x = x0; x <= x1; x++) { set(x, z, 'stairs', h); this.drop[this.i(x, z)] = 1; } };
+    stairs(44, 45, 34, 1); stairs(53, 54, 28, 2); stairs(46, 47, 22, 3);
+    // cascading waterfall channel down the terraces into the creek
+    for (let z = 14; z <= 39; z++) for (const x of [59, 60]) { const lv = z >= 34 ? 0 : z >= 28 ? 1 : z >= 22 ? 2 : 3; set(x, z, 'water', lv - 0.3); }
+    this.falls = [{ x0: 59, x1: 61, z: 22, y0: 1.7, y1: 2.7 }, { x0: 59, x1: 61, z: 28, y0: 0.7, y1: 1.7 }, { x0: 59, x1: 61, z: 34, y0: -0.3, y1: 0.7 }];
+    // paths
+    fill(48, 40, 50, 42, 'logs', 0);
+    fill(48, 43, 50, 61, 'dirt', 0); fill(24, 48, 47, 49, 'dirt', 0);
+    for (let z = 48; z <= 57; z++) for (let x = 44; x <= 55; x++) { const d = Math.hypot(x + 0.5 - 49.5, (z + 0.5 - 52.5) * 1.1); if (d < 4) set(x, z, d < 2.3 ? 'dirt' : 'flagstone', 0); }
+    fill(44, 35, 50, 36, 'dirt', 0); fill(48, 37, 50, 39, 'dirt', 0); fill(44, 35, 45, 36, 'dirt', 0);
+    fill(44, 32, 46, 33, 'dirt', 1); fill(46, 30, 54, 31, 'dirt', 1); fill(53, 29, 54, 29, 'dirt', 1);
+    fill(46, 23, 54, 24, 'dirt', 2); fill(53, 25, 54, 27, 'dirt', 2);
+    // terrace boulders & ledges for cover
+    for (const [x, z, h] of [[39, 31, 0.8], [52, 33, 0.6], [57, 24, 0.9], [41, 26, 0.7], [56, 30, 0.5], [40, 18, 1.2], [44, 15, 1.6], [55, 15, 1.4], [57, 20, 0.8]]) blk(x, z, h, 'cliff');
+
     // ---- lodges (hide cones) and the bonecarver's longhouse (3D meshes)
     const lodge = (cx, cz, R0, Ht) => {
       this.lodges.push({ cx, cz, R: R0, Ht });
@@ -107,6 +135,9 @@ export class World {
     lodge(8.5, 47.0, 1.9, 3.8); lodge(28.5, 46.2, 1.8, 3.6); lodge(8.0, 57.2, 1.8, 3.5); lodge(30.5, 55.0, 1.5, 3.1);
     const longhouse = (x0, z0, x1, z1, wallH) => { this.houses.push({ x0, z0, x1: x1 + 1, z1: z1 + 1, wallH }); for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) this.solid[this.i(x, z)] = 1; };
     longhouse(22, 53, 27, 56, 1.3);
+    // Hornhill roundhouses: wattle walls, thatch cones, horned crowns
+    const round = (cx, cz, R0) => { this.rounds.push({ cx, cz, R: R0, wh: 1.5, rh: 2.0 }); for (let z = Math.floor(cz - R0 - 1); z <= cz + R0 + 1; z++) for (let x = Math.floor(cx - R0 - 1); x <= cx + R0 + 1; x++) if (this.inb(x, z) && Math.hypot(x + 0.5 - cx, z + 0.5 - cz) < R0 + 0.15) this.solid[this.i(x, z)] = 1; };
+    round(42.0, 46.8, 1.9); round(57.0, 46.6, 1.9); round(42.4, 58.2, 1.8); round(56.6, 58.2, 1.7);
 
     // ---- decor helpers
     const D = (frame, x, z, o = {}) => { const y = this.groundAt(x, z); this.decor.push({ frame, x, z, y: y + (o.dy || 0), s: o.s || 1, flip: !!o.flip, emissive: o.emissive || 0, mode: o.mode || 'cut', flat: !!o.flat, rot: o.rot || 0, tag: o.tag }); };
@@ -121,10 +152,15 @@ export class World {
       const dd = this.decor[this.decor.length - 1]; dd.tree = true; dd.tx = x; dd.tz = z;
       this.solid[this.i(x, z)] = 1;
     };
+    for (const r0 of this.rounds) { D('horns', r0.cx, r0.cz - 0.05, { dy: r0.wh + r0.rh - 0.25, s: 1.2 }); this.emitters.push({ kind: 'smoke', x: r0.cx, y: r0.wh + r0.rh + 0.1, z: r0.cz, s: 0.7 }); }
     for (const L0 of this.lodges) { D('lodgePoles', L0.cx, L0.cz - 0.05, { dy: L0.Ht * 0.86, s: 1.1 }); this.emitters.push({ kind: 'smoke', x: L0.cx, y: L0.Ht + 0.2, z: L0.cz, s: 0.7 }); }
     // map edges
     for (let z = 22; z < H; z++) {
-      for (const x of [0, 1, W - 2, W - 1]) if (this.surf[this.i(x, z)] !== 'water') treeAt(x, z, z < 40 ? (R() < 0.3 ? 'pine' : 'ash') : (R() < 0.5 ? 'pine' : 'green'));
+      for (const x of [0, 1, 34, 35, W - 2, W - 1]) {
+        const i = this.i(x, z);
+        if (this.surf[i] === 'water' || this.block[i] || this.solid[i] || this.surf[i] === 'dirt') continue;
+        treeAt(x, z, z < 40 ? (R() < 0.3 ? 'pine' : 'ash') : (R() < 0.5 ? 'pine' : 'green'));
+      }
       if (this.surf[this.i(0, z)] === 'water') { this.solid[this.i(0, z)] = 1; this.solid[this.i(W - 1, z)] = 1; }
     }
     for (let x = 0; x < W; x++) {
@@ -188,6 +224,20 @@ export class World {
     for (let x = 2; x <= 5; x++) D('stakes', x + 0.5, 53.6);
     for (let x = 30; x <= 33; x++) D('stakes', x + 0.5, 52.6);
 
+    // ---- Hornhill & terrace dressing
+    D('watchtower', 54.6, 44.8); solidAt(54, 44); solidAt(55, 44);
+    D('stall', 53.5, 55.0); solidAt(52, 54); solidAt(53, 54); solidAt(54, 54);
+    this.addCampfire(49.5, 52.6, true);
+    this.addCampfire(39.5, 25.4, true);
+    for (const [x, z, fl] of [[44.4, 48.8, 0], [54.6, 48.8, 1], [44.6, 56.2, 0], [54.4, 56.4, 1], [47.4, 43.6, 0], [51.6, 43.6, 1], [44.4, 21.6, 0], [49.6, 21.6, 1]]) { D('banner', x, z, { flip: !!fl }); solidAt(x, z); }
+    for (const [x, z] of [[47.2, 46.5], [51.8, 46.5], [47.2, 59.5], [51.8, 59.5], [43.2, 36.6], [46.8, 33.4], [52.6, 27.2], [43.4, 21.4]]) torch(x, z);
+    D('dryingRack', 38.6, 52.6); solidAt(38, 52); solidAt(39, 52); D('woodpile', 59.4, 52.6); D('pots', 45.6, 60.2); D('basket', 52.8, 60.0); D('pots', 60.0, 50.0); D('canoe', 54.5, 43.5);
+    for (let x = 37; x <= 61; x += 2) if (x < 47 || x > 51) D('stakes', x + 0.5, 61.6);
+    D('rock1', 38.5, 38.5); D('rock1', 61.0, 44.0); D('tree_pine0', 61.2, 47.6); solidAt(61, 47); D('tree_green1', 37.6, 61.0);
+    D('bones', 50.5, 16.2); D('bones', 46.4, 17.2); D('bones', 53.6, 18.2); D('rock1', 50.5, 15.0, { s: 1.4 }); solidAt(50, 14);
+    for (const f of this.falls) for (let x = f.x0; x < f.x1; x++) this.emitters.push({ kind: 'mist', x: x + 0.5, y: f.y0 + 0.2, z: f.z + 0.3, s: 1 });
+    this.lights.push({ x: 50.5, y: 4.2, z: 16, r: 0.5, g: 0.8, b: 1, rad: 7, flick: 0.2, seed: 3 });
+
     // ---- interactables
     const I = (type, x, z, o = {}) => this.interact.push({ type, x, z, ...o });
     I('npc', 16.0, 50.6, { id: 'elder' });
@@ -205,6 +255,12 @@ export class World {
     I('chest', 3.6, 36.6, { id: 'den', loot: { herb: 2, water: 2, quill: 6 } });
     I('chest', 31.6, 24.6, { id: 'meadow', loot: { emberMoss: 2, ash: 2, amber: 1 } });
     I('crack', 28.5, 12.5);
+    I('npc', 46.6, 51.0, { id: 'hunter' });
+    I('npc', 53.5, 56.0, { id: 'trader' });
+    I('npc', 51.4, 57.6, { id: 'kid', sprite: 'villager2', wander: true });
+    I('sign', 47.6, 43.8, { text: 'Hornhill. Guests of the creek are welcome at our fire. North across the bridge: the Sky Terraces \u2014 mind the hawks. Arrows fly where knives cannot reach.' });
+    I('sign', 45.6, 37.0, { text: 'The Sky Terraces climb to the Storm Aerie. The Eagle has screamed every night since the ash came. Stoneback shells crack under a heavy club.' });
+    I('chest', 57.6, 15.6, { id: 'aerie', loot: { amber: 3, rime: 2, quill: 10, herb: 2 } });
     I('boulder', 18.5, 22.9);
     const nodes = [
       ['ash', 21.5, 52.0], ['ash', 9.0, 28.0], ['ash', 13.5, 33.0], ['ash', 21.6, 37.6],
@@ -215,6 +271,8 @@ export class World {
       ['water', 10.5, 43.2], ['water', 26.5, 43.2], ['water', 15.5, 39.8], ['water', 21.5, 39.8],
       ['rime', 4.5, 12.5], ['rime', 13.5, 17.5], ['rime', 22.5, 16.5], ['rime', 31.5, 16.5], ['rime', 2.5, 20.5],
       ['quill', 7.4, 37.8], ['quill', 21.4, 34.6], ['quill', 13.0, 24.6], ['quill', 25.6, 36.6],
+      ['amber', 40.5, 37.4], ['amber', 57.5, 31.6], ['herb', 38.6, 45.6], ['herb', 52.6, 37.6], ['herb', 43.5, 25.6], ['clay', 45.5, 43.3], ['clay', 52.5, 43.3],
+      ['rime', 40.6, 15.6], ['rime', 56.4, 18.6], ['quill', 38.6, 32.6], ['water', 56.6, 39.6], ['emberMoss', 49.0, 27.0], ['ash', 55.6, 24.6],
     ];
     for (const [k, x, z] of nodes) I('node', x, z, { item: k });
 
@@ -228,6 +286,9 @@ export class World {
     S('wisp', 8.5, 15.5); S('wisp', 27.5, 13.5); S('wisp', 18.5, 15.5); S('wisp', 13.5, 11.5);
     S('bonewalker', 21.5, 18.5); S('bonewalker', 15.5, 12.5); S('bonewalker', 4.5, 17.0);
     S('cindermaw', 18.0, 3.5);
+    S('stoneback', 41.5, 37.0); S('stoneback', 54.5, 37.0); S('stoneback', 49.0, 31.6); S('quillback', 38.6, 35.6);
+    S('hawk', 42.5, 30.5); S('hawk', 55.5, 31.0); S('hawk', 44.5, 25.0); S('hawk', 57.0, 25.6); S('bonewalker', 50.5, 25.6);
+    S('stormEagle', 49.5, 17.6);
 
     const res = [...this.interact, ...this.spawns];
     this.decor = this.decor.filter((d) => {
@@ -238,6 +299,9 @@ export class World {
     });
     const ash = { amb: [0.46, 0.4, 0.42], sun: [1.1, 0.78, 0.55], fog: [0.55, 0.42, 0.38] };
     this.zones = [
+      { name: 'Hornhill', x0: 35.5, x1: 64, z0: 43, z1: 64, amb: [0.54, 0.5, 0.54], sun: [1.18, 0.9, 0.66], fog: [0.66, 0.56, 0.56], music: 'village' },
+      { name: 'The Sky Terraces', x0: 35.5, x1: 64, z0: 21.5, z1: 43, amb: [0.5, 0.5, 0.58], sun: [1.12, 0.92, 0.76], fog: [0.6, 0.62, 0.72], music: 'wild' },
+      { name: 'Storm Aerie', x0: 35.5, x1: 64, z0: 0, z1: 21.5, amb: [0.4, 0.46, 0.62], sun: [0.9, 0.9, 1.05], fog: [0.36, 0.46, 0.66], music: 'ruins' },
       { name: 'Quill Den', x0: 1, x1: 10.5, z0: 32.5, z1: 39.5, ...ash, music: 'wild' },
       { name: 'Thunder Meadow', x0: 22.5, x1: 35, z0: 22.5, z1: 35.8, amb: [0.5, 0.48, 0.5], sun: [1.15, 0.92, 0.66], fog: [0.6, 0.52, 0.48], music: 'wild' },
       { name: 'Ember Creek', z0: 43, z1: 64, amb: [0.52, 0.48, 0.55], sun: [1.15, 0.92, 0.7], fog: [0.62, 0.55, 0.58], music: 'village' },
@@ -254,7 +318,7 @@ export class World {
     this.solid[this.i(x | 0, z | 0)] = 1;
     if (save) this.interact.push({ type: 'campfire', x, z });
   }
-  zoneAt(x, z) { return this.zones.find((zn) => z >= zn.z0 && z < zn.z1 && (zn.x0 === undefined || (x >= zn.x0 && x < zn.x1))) || this.zones[2]; }
+  zoneAt(x, z) { return this.zones.find((zn) => z >= zn.z0 && z < zn.z1 && (zn.x0 === undefined || (x >= zn.x0 && x < zn.x1))) || this.zones.find((zn) => zn.name === 'Ember Creek'); }
 
   groundAt(x, z) {
     const tx = Math.floor(x), tz = Math.floor(z);
@@ -435,6 +499,24 @@ export class World {
         quad([Pa(a0), Pa(a1), [cx, y0 + Ht, cz], [cx, y0 + Ht, cz]], n, [[tb.u0, tb.v1], [tb.u1, tb.v1], [tb.u1, tb.v0], [tb.u0, tb.v0]], [0.8, 0.8, 0.8, 0.8]);
       }
     }
+    // Hornhill roundhouses
+    for (const rd of this.rounds) {
+      const { cx, cz, R: R0, wh, rh } = rd, N = 14, step = (Math.PI * 2) / N, y0 = this.groundAt(cx, cz);
+      for (let k = 0; k < N; k++) {
+        const a0 = Math.PI / 2 + (k - 0.5) * step, a1 = a0 + step, am = a0 + step / 2, n = [Math.cos(am), 0, Math.sin(am)];
+        const P = (a, r, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
+        const tw = T(k === 0 ? 'wattleDoor' : tileVariant('wattle', k, 1));
+        quad([P(a0, R0, y0), P(a1, R0, y0), P(a1, R0, y0 + wh), P(a0, R0, y0 + wh)], n, [[tw.u0, tw.v1], [tw.u1, tw.v1], [tw.u1, tw.v1 - (tw.v1 - tw.v0) * Math.min(1, wh)], [tw.u0, tw.v1 - (tw.v1 - tw.v0) * Math.min(1, wh)]], [0.7, 0.7, 1, 1]);
+        const RR = R0 + 0.45, nl = Math.hypot(rh, RR), rn = [(Math.cos(am) * rh) / nl, RR / nl, (Math.sin(am) * rh) / nl];
+        for (const [f0, f1] of [[0, 0.5], [0.5, 1]]) {
+          const t = T(tileVariant('thatch', k, f0 * 4));
+          const r0 = RR * (1 - f0), r1 = RR * (1 - f1), ya = y0 + wh - 0.2 + rh * f0, yb = y0 + wh - 0.2 + rh * f1;
+          quad([P(a0, r0, ya), P(a1, r0, ya), P(a1, r1, yb), P(a0, r1, yb)], rn, [[t.u0, t.v1], [t.u1, t.v1], [t.u1, t.v0], [t.u0, t.v0]], [0.8, 0.8, 1.05, 1.05]);
+        }
+      }
+    }
+    // waterfalls (procedurally shaded in the world shader, kind 2)
+    for (const f of this.falls) { const t = T('water'); quad([[f.x0, f.y0, f.z + 0.03], [f.x1, f.y0, f.z + 0.03], [f.x1, f.y1 + 0.02, f.z + 0.03], [f.x0, f.y1 + 0.02, f.z + 0.03]], [0, 0, 1], [[t.u0, t.v1], [t.u1, t.v1], [t.u1, t.v0], [t.u0, t.v0]], [1, 1, 1, 1], 2); }
     // bark longhouse with a barrel roof
     for (const hs of this.houses) {
       const { x0, z0, x1, z1, wallH } = hs; const y0 = 0, y1 = wallH;

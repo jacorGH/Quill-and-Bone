@@ -25,6 +25,9 @@ export const ITEMS = {
   oxBone: { name: 'Thunderhide Bone', kind: 'part', desc: 'A great curved rib, springy as green ash. A bow waits inside it.' },
   thunderHorn: { name: 'Thunder Horn', kind: 'part', desc: 'Horn that still hums with the storm.' },
   cinderHeart: { name: 'Cinder Heart', kind: 'part', desc: 'Still beating with ember-light.' },
+  feather: { name: 'Hawk Feather', kind: 'part', desc: 'Barred brown and cream. Tamarack wants these.' },
+  shell: { name: 'Stone Shell', kind: 'part', desc: 'A plate of a Stoneback\u2019s shell, heavy as a river rock.' },
+  stormPlume: { name: 'Storm Plume', kind: 'part', desc: 'A blue feather that crackles when you touch it.' },
 };
 
 // Alchemy formulas (Secret of Evermore style: two ingredients, levels up with use)
@@ -41,6 +44,8 @@ export const WEAPONS = {
   boneClub: { name: 'Bone Club', type: 'blunt', dmg: 10, speed: 0.8, range: 1.4, arc: 1.9, desc: 'Crushes the Hollow. Slow.' },
   fangHatchet: { name: 'Fang Hatchet', type: 'slash', dmg: 9, speed: 1.3, range: 1.6, arc: 2.0, desc: 'Quick, wide cuts.' },
   boneBow: { name: 'Thunderhide Bow', type: 'pierce', dmg: 9, speed: 1.05, range: 11, arc: 0, ranged: true, desc: 'Strung with sinew, shoots porcupine quills. Charge for a piercing shot.' },
+  shellMaul: { name: 'Shell Maul', type: 'blunt', dmg: 13, speed: 0.72, range: 1.6, arc: 2.2, desc: 'Stoneback shell on a bone haft. Cracks anything armored.' },
+  stormBow: { name: 'Storm Bow', type: 'pierce', dmg: 10, speed: 1.1, range: 12, arc: 0, ranged: true, spread: 3, innate: 'storm', desc: 'Fletched with the Storm Eagle\u2019s plume. Looses three quills at once, crackling with lightning.' },
   cinderLance: { name: 'Cinder Lance', type: 'pierce', dmg: 13, speed: 0.95, range: 2.2, arc: 1.0, innate: 'fire', desc: 'Long reach. Born of fire.' },
 };
 
@@ -48,6 +53,8 @@ export const RECIPES = [
   { id: 'boneClub', cost: { bone: 4, hide: 1 } },
   { id: 'fangHatchet', cost: { fang: 3, hide: 2 } },
   { id: 'boneBow', cost: { oxBone: 1, thunderHorn: 1, hide: 2 }, bonus: { quill: 12 } },
+  { id: 'shellMaul', cost: { shell: 3, bone: 2, hide: 1 } },
+  { id: 'stormBow', cost: { stormPlume: 1, feather: 3, amber: 2 }, bonus: { quill: 12 } },
   { id: 'cinderLance', cost: { cinderHeart: 1, bone: 3, fang: 2 } },
 ];
 
@@ -90,6 +97,18 @@ export const ENEMIES = {
     types: { slash: 0.5, pierce: 0.5, blunt: 0.5 }, elems: { fire: 0, frost: 2.2, stone: 0.8, storm: 1.3 },
     drops: [['ash', 0.8], ['emberMoss', 0.5]],
   },
+  hawk: {
+    name: 'Crag Hawk', sprite: 'hawk', dirs: 'side', hp: 24, dmg: 7, speed: 3.2, r: 0.35, xp: 8, w: 30, h: 22, fly: 1.7,
+    ai: 'diver', aggro: 8, kb: 1.2,
+    types: { slash: 1, pierce: 1.5, blunt: 1 }, elems: { fire: 1.2, frost: 1, stone: 1.3, storm: 1.4 },
+    drops: [['feather', 0.9], ['feather', 0.4]],
+  },
+  stoneback: {
+    name: 'Stoneback', sprite: 'stoneback', dirs: 'side', hp: 48, dmg: 9, speed: 1.2, r: 0.45, xp: 10, w: 28, h: 18,
+    ai: 'brute', aggro: 6, kb: 0.3,
+    types: { slash: 0.4, pierce: 0.5, blunt: 1.8 }, elems: { fire: 0.8, frost: 1.2, stone: 0.5, storm: 1.7 },
+    drops: [['shell', 0.8], ['clay', 0.5]],
+  },
   // ---- spirit-beasts (bosses): each gives up a power when it falls
   quillking: {
     name: 'The Great Quillback', sprite: 'quillking', dirs: 'side', hp: 190, dmg: 10, speed: 2.2, r: 0.8, xp: 40, w: 56, h: 40, boss: true,
@@ -102,6 +121,12 @@ export const ENEMIES = {
     ai: 'boss', aggro: 8, kb: 0.05, power: 'thunderStomp', light: [0.6, 0.9, 1.0, 4.5],
     types: { slash: 0.8, pierce: 1.25, blunt: 0.8 }, elems: { fire: 1.4, frost: 1, stone: 0.7, storm: 0.3 },
     drops: [['oxBone', 1], ['thunderHorn', 1], ['hide', 1], ['hide', 1]],
+  },
+  stormEagle: {
+    name: 'The Storm Eagle', sprite: 'stormEagle', dirs: 'side', hp: 400, dmg: 13, speed: 4.2, r: 1.0, xp: 120, w: 76, h: 56, boss: true, fly: 2.4,
+    ai: 'boss', aggro: 9, kb: 0.05, power: 'stormCall', light: [0.5, 0.85, 1.0, 6], emissive: true,
+    types: { slash: 1, pierce: 1.25, blunt: 1 }, elems: { fire: 1.3, frost: 1, stone: 1.5, storm: 0 },
+    drops: [['stormPlume', 1], ['feather', 1], ['feather', 1], ['feather', 1]],
   },
   cindermaw: {
     name: 'Cindermaw, the Ashen Hound', sprite: 'cindermaw', dirs: 'side', hp: 420, dmg: 14, speed: 3.2, r: 1.1, xp: 100, w: 60, h: 42, boss: true,
@@ -116,9 +141,18 @@ export const POWERS = [
   { id: 'quillBurst', name: 'Quill Burst', from: 'The Great Quillback', sp: 30, desc: 'Bristle and loose a ring of quills in every direction.' },
   { id: 'thunderStomp', name: 'Thunder Stomp', from: 'Old Thunderhide', sp: 40, desc: 'A stomp that shakes the earth: stuns foes and shatters boulders.' },
   { id: 'fangRush', name: 'Fang Rush', from: 'Cindermaw', sp: 25, desc: 'A blazing dash. Breaks bone-fused walls and burns what it passes.' },
-  { id: 'lock1', name: '???', from: 'The Storm Eagle', locked: true, desc: 'Circles the peaks above the falls, wrapped in blue lightning.' },
+  { id: 'stormCall', name: 'Storm Call', from: 'The Storm Eagle', sp: 50, desc: 'Call the sky down: lightning strikes every foe around you and stuns them.' },
   { id: 'lock2', name: '???', from: 'The Quill-Eater', locked: true, desc: 'Hunts those who write the world.' },
 ];
 
 // context labels for the main button when standing next to something
-export const LABELS = { node: 'Gather', chest: 'Open', npc: 'Talk', campfire: 'Rest', sign: 'Read', tome: 'Read', forge: 'Carve', cage: 'Free', crack: 'Look', boulder: 'Look' };
+export const LABELS = { node: 'Gather', chest: 'Open', npc: 'Talk', campfire: 'Rest', sign: 'Read', tome: 'Read', forge: 'Carve', cage: 'Free', crack: 'Look', boulder: 'Look', trade: 'Trade' };
+
+// Old Sorrel's trades at Hornhill
+export const TRADES = [
+  { give: { hide: 2 }, get: { quill: 6 } },
+  { give: { fang: 2 }, get: { amber: 1 } },
+  { give: { bone: 2 }, get: { rime: 1 } },
+  { give: { shell: 1 }, get: { water: 2, herb: 1 } },
+  { give: { boneDust: 2 }, get: { emberMoss: 1, ash: 1 } },
+];
