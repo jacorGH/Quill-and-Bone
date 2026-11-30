@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#140e16">
+<title>Quill and Bone: of Ash &amp; Fang</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="overlay"></canvas>
+<div id="touch"></div>
+
+<div id="hud">
+  <div id="party"></div>
+  <div id="boss" class="hidden"><div class="name"></div><div class="bar"><i></i></div></div>
+  <div id="toasts"></div>
+  <div id="banner"></div>
+</div>
+
+<div id="controls">
+  <div id="stickBase"><div id="stickKnob"></div></div>
+  <button class="btn ui-block" id="btnMenu" data-btn="menu" aria-label="Ring menu">&#9672;</button>
+  <div id="pad">
+    <button class="btn big ui-block" id="btnA" data-btn="attack"><span>Strike</span></button>
+    <button class="btn ui-block" id="btnB" data-btn="dash"><span>Dash</span></button>
+    <button class="btn ui-block" id="btnC" data-btn="cast"><img id="quickIcon" class="px" alt=""><b id="quickCount"></b></button>
+    <button class="btn ui-block hidden" id="btnP" data-btn="power">&#9889;</button>
+  </div>
+</div>
+
+<div id="dialog" class="hidden ui-block"><div class="who"></div><div class="text"></div><div class="next">&#9660;</div></div>
+
+<div id="ring" class="hidden ui-block">
+  <div class="cat"><button id="ringPrev">&#8249;</button><span id="ringTitle"></span><button id="ringNext">&#8250;</button></div>
+  <div id="ringItems"></div>
+  <div id="ringInfo"><div class="name"></div><div class="desc"></div><div class="cost"></div><button id="ringAction"></button></div>
+  <button id="ringClose" aria-label="Close">&#10005;</button>
+</div>
+
+<div id="forge" class="hidden ui-block panel">
+  <h2>Hesk&rsquo;s Bone-Forge</h2>
+  <div class="tabs"><button data-tab="craft">Forge</button><button data-tab="imbue">Imbue</button></div>
+  <div class="body scroll"></div>
+  <button class="close">Leave</button>
+</div>
+
+<div id="powerget" class="hidden ui-block"></div>
+
+<div id="endcard" class="hidden ui-block">
+  <div class="box">
+    <div class="lbl">Vertical Slice Complete</div>
+    <h1>Quill and Bone</h1>
+    <div class="sub">of Ash &amp; Fang</div>
+    <p>Bone is home, Cindermaw is cinders, and Fang Rush is yours. The eastern road, the drowned chapel and the Quill-Eater wait beyond this slice.</p>
+    <div class="stats"></div>
+    <button>Keep exploring</button>
+  </div>
+</div>
+
+<div id="title" class="ui-block">
+  <div class="logo">
+    <div class="q">Quill <span>&amp;</span> Bone</div>
+    <div class="s">&mdash; of Ash &amp; Fang &mdash;</div>
+  </div>
+  <div class="menu">
+    <button id="btnContinue" class="hidden">Continue</button>
+    <button id="btnNew">New Journey</button>
+  </div>
+  <div class="foot">HD-2D vertical slice &middot; &copy; 2026 Jacob Cooper</div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

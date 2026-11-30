@@ -1,0 +1,714 @@
+// All game art is painted procedurally at boot into two atlases (tiles + sprites)
+// and a set of DOM icons. Swap any painter for hand-made pixel art later; names are stable.
+import { Buf, Atlas, shade, mix, col } from './pixel.js';
+import { rng } from './math.js';
+
+const hash = (s) => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+const pick = (r, arr) => arr[Math.floor(r() * arr.length) % arr.length];
+const OUT = '#1b1422';
+
+// ---------------------------------------------------------------- TILES
+export const TILE_SIZE = 16;
+export const tiles = {}; // name -> uv rect
+let tileAtlas;
+
+function noiseFill(b, r, pal, weights) {
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    let v = r(); let i = 0;
+    if (weights) { let acc = 0; for (i = 0; i < weights.length; i++) { acc += weights[i]; if (v < acc) break; } i = Math.min(i, pal.length - 1); }
+    else i = Math.floor(v * pal.length);
+    b.set(x, y, pal[i]);
+  }
+}
+function grass(b, r, pal, flowers = 0) {
+  noiseFill(b, r, pal, [0.45, 0.3, 0.17, 0.08]);
+  for (let k = 0; k < 7; k++) { const x = Math.floor(r() * 16), y = Math.floor(r() * 15); b.set(x, y, shade(pal[0], 1.25)); b.set(x, y + 1, pal[1]); }
+  for (let k = 0; k < 4; k++) { const x = Math.floor(r() * 16), y = Math.floor(r() * 16); b.set(x, y, shade(pal[2], 0.8)); }
+  for (let k = 0; k < flowers; k++) { const x = 1 + Math.floor(r() * 14), y = 1 + Math.floor(r() * 14); const c = pick(r, ['#f2e6c9', '#e8b04a', '#d97a7a', '#b9a3e3']); b.set(x, y, c); }
+}
+const T = {
+  grass: (b, r) => grass(b, r, ['#5a8a3e', '#4f7d37', '#679a48', '#3f6a2f']),
+  grass2: (b, r) => grass(b, r, ['#5a8a3e', '#4f7d37', '#679a48', '#3f6a2f'], 3),
+  ashgrass: (b, r) => grass(b, r, ['#6d7b3c', '#7c8744', '#5d6a34', '#8a7a3e']),
+  ashgrass2: (b, r) => { grass(b, r, ['#6d7b3c', '#7c8744', '#5d6a34', '#8a7a3e'], 0); for (let k = 0; k < 4; k++) b.set(r() * 16, r() * 16, pick(r, ['#c4612e', '#d9a441', '#a84a2a'])); },
+  dirt: (b, r) => { noiseFill(b, r, ['#8a6a48', '#7d5f40', '#94744f', '#6e5238'], [0.4, 0.3, 0.2, 0.1]); for (let k = 0; k < 5; k++) { const x = r() * 15, y = r() * 15; b.set(x, y, '#a68a66'); b.set(x + 1, y + 1, '#5a4330'); } },
+  cobble: (b, r) => {
+    b.rect(0, 0, 16, 16, '#4a4038');
+    const stones = [[0, 0, 7, 5], [8, 0, 8, 4], [0, 6, 5, 5], [6, 5, 6, 6], [13, 5, 3, 6], [0, 12, 8, 4], [9, 12, 7, 4]];
+    for (const [x, y, w, h] of stones) { const c = pick(r, ['#9a8f80', '#a69b8a', '#8c8172', '#b0a492']); b.brect(x, y, w - 1, h - 1, c, 1.15, 0.78); }
+  },
+  stone: (b, r) => {
+    b.rect(0, 0, 16, 16, '#3c3a44');
+    const slabs = [[0, 0, 8, 8], [8, 0, 8, 8], [0, 8, 8, 8], [8, 8, 8, 8]];
+    for (const [x, y, w, h] of slabs) {
+      const c = pick(r, ['#7d7a86', '#86828e', '#74717d', '#8c8794']);
+      for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) b.set(x + i, y + j, r() < 0.12 ? shade(c, 0.9) : c);
+      for (let i = 0; i < w - 1; i++) b.set(x + i, y, shade(c, 1.12));
+    }
+    if (r() < 0.6) { let x = Math.floor(r() * 12) + 2, y = Math.floor(r() * 6); for (let k = 0; k < 7; k++) { b.set(x, y, '#4a4752'); x += Math.floor(r() * 3) - 1; y += 1; } }
+    if (r() < 0.5) for (let k = 0; k < 5; k++) b.set(r() * 16, r() * 16, '#5d7a45');
+  },
+  stone2: (b, r) => { T.stone(b, r); for (let k = 0; k < 14; k++) { const x = r() * 16, y = r() * 16; b.set(x, y, pick(r, ['#5d7a45', '#6b8a4c', '#4e6a3a'])); } },
+  ash: (b, r) => { noiseFill(b, r, ['#6e6a6c', '#7b7678', '#625e61', '#8a8486'], [0.4, 0.3, 0.2, 0.1]); for (let k = 0; k < 3; k++) b.set(r() * 16, r() * 16, pick(r, ['#d06a2e', '#f0a040'])); },
+  water: (b, r) => {
+    noiseFill(b, r, ['#2f5f86', '#336890', '#2a5678'], [0.5, 0.3, 0.2]);
+    for (let k = 0; k < 3; k++) { const y = Math.floor(r() * 16), x = Math.floor(r() * 10); for (let i = 0; i < 4; i++) b.set(x + i, y, '#5d93b8'); }
+  },
+  planks: (b, r) => {
+    for (let y = 0; y < 16; y++) { const row = Math.floor(y / 4); const c = ['#8a5e3a', '#7d5434', '#94663f', '#835a37'][row]; for (let x = 0; x < 16; x++) b.set(x, y, y % 4 === 3 ? '#4a301e' : r() < 0.1 ? shade(c, 0.85) : c); }
+    b.set(2, 1, '#3a2618'); b.set(13, 5, '#3a2618'); b.set(2, 9, '#3a2618'); b.set(13, 13, '#3a2618');
+  },
+  cliff: (b, r) => {
+    noiseFill(b, r, ['#6b5440', '#5e4a39', '#76604a', '#544232'], [0.4, 0.3, 0.2, 0.1]);
+    for (let y = 0; y < 16; y += 5) for (let x = 0; x < 16; x++) if (r() < 0.7) b.set(x, y + Math.floor(r() * 2), '#463628');
+    for (let k = 0; k < 3; k++) { const x = r() * 12, y = r() * 12; b.sell(x + 2, y + 2, 2, 1.5, '#8a7a6a'); }
+  },
+  cliffLip: (b, r) => {
+    T.cliff(b, r);
+    for (let x = 0; x < 16; x++) { const d = 2 + Math.floor(r() * 3); for (let y = 0; y < d; y++) b.set(x, y, y === d - 1 ? '#3f6a2f' : pick(r, ['#5a8a3e', '#679a48'])); }
+  },
+  ashLip: (b, r) => {
+    T.cliff(b, r);
+    for (let x = 0; x < 16; x++) { const d = 2 + Math.floor(r() * 3); for (let y = 0; y < d; y++) b.set(x, y, y === d - 1 ? '#5d6a34' : pick(r, ['#6d7b3c', '#7c8744'])); }
+  },
+  bricks: (b, r) => {
+    b.rect(0, 0, 16, 16, '#35323c');
+    for (let row = 0; row < 4; row++) {
+      const off = row % 2 ? 4 : 0;
+      for (let bx = -1; bx < 3; bx++) {
+        const x = bx * 8 + off, c = pick(r, ['#6f6b78', '#78737f', '#66626f', '#807b86']);
+        for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) b.set(x + i, row * 4 + j, r() < 0.1 ? shade(c, 0.85) : j === 0 ? shade(c, 1.1) : c);
+      }
+    }
+    if (r() < 0.5) for (let k = 0; k < 6; k++) b.set(r() * 16, r() * 16, '#4e6a3a');
+  },
+  bricksTop: (b, r) => { T.stone(b, r); },
+  crack: (b, r) => {
+    T.bricks(b, r);
+    let x = 8, y = 0; for (let k = 0; k < 16; k++) { b.set(x, y, '#120e14'); b.set(x + 1, y, '#2a2430'); x += Math.floor(r() * 3) - 1; y++; }
+    for (let k = 0; k < 5; k++) { const bx = 2 + r() * 12, by = 2 + r() * 12; b.rect(bx, by, 3, 1, '#d8ccb0'); b.set(bx + 1, by + 1, '#a89a80'); }
+    for (let k = 0; k < 4; k++) b.set(r() * 16, r() * 16, '#e0703a');
+  },
+  plaster: (b, r) => {
+    noiseFill(b, r, ['#d8c8a8', '#cfbe9d', '#e0d2b4'], [0.5, 0.3, 0.2]);
+    b.rect(0, 0, 16, 2, '#5a3a24'); b.rect(0, 14, 16, 2, '#5a3a24'); b.rect(0, 0, 2, 16, '#6a4529'); b.rect(14, 0, 2, 16, '#6a4529');
+    b.line(2, 2, 13, 13, '#6a4529');
+  },
+  plasterWindow: (b, r) => {
+    T.plaster(b, r);
+    b.rect(4, 4, 8, 7, '#3a2a1c'); b.rect(5, 5, 6, 5, '#f2c060'); b.rect(7, 5, 1, 5, '#3a2a1c'); b.rect(5, 7, 6, 1, '#3a2a1c'); b.rect(5, 5, 2, 1, '#fff0b0');
+    b.rect(3, 11, 10, 1, '#6a4529');
+  },
+  door: (b, r) => {
+    T.plaster(b, r);
+    b.rect(4, 3, 8, 13, '#3a2416'); b.rect(5, 4, 6, 12, '#7a4e2c');
+    for (let y = 4; y < 16; y += 3) b.rect(5, y, 6, 1, '#5e3a20');
+    b.set(10, 10, '#e8c060');
+  },
+  roof: (b, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const row = Math.floor(y / 4), off = row % 2 ? 2 : 0, edge = (x + off) % 4 === 0;
+      const base = ['#9a4232', '#8a3a2c', '#a64a38', '#923e2f'][row];
+      b.set(x, y, y % 4 === 3 ? '#4e1e16' : edge ? shade(base, 0.8) : y % 4 === 0 ? shade(base, 1.15) : base);
+    }
+  },
+  slate: (b, r) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const row = Math.floor(y / 4), off = row % 2 ? 3 : 0, edge = (x + off) % 5 === 0;
+      const base = ['#4a5468', '#525d72', '#465064', '#4e586c'][row];
+      b.set(x, y, y % 4 === 3 ? '#232838' : edge ? shade(base, 0.8) : y % 4 === 0 ? shade(base, 1.18) : base);
+    }
+  },
+  stairs: (b, r) => {
+    for (let y = 0; y < 16; y++) {
+      const s = y % 4;
+      for (let x = 0; x < 16; x++) b.set(x, y, s === 0 ? '#a09aa6' : s === 3 ? '#4a4652' : r() < 0.1 ? '#6e6a76' : '#7e7a86');
+    }
+  },
+  forge: (b, r) => { T.bricks(b, r); for (let i = 0; i < 16 * 16; i++) { const d = b.d; d[i * 4] *= 0.75; d[i * 4 + 1] *= 0.6; d[i * 4 + 2] *= 0.55; } },
+  wood: (b, r) => {
+    for (let x = 0; x < 16; x++) { const c = ['#6e4a2e', '#7a5232', '#664428', '#73502f'][Math.floor(x / 4)]; for (let y = 0; y < 16; y++) b.set(x, y, x % 4 === 3 ? '#3e2818' : r() < 0.08 ? shade(c, 0.8) : c); }
+  },
+  black: (b) => b.rect(0, 0, 16, 16, '#0c0a10'),
+};
+
+export function buildTileAtlas() {
+  const atlas = new Atlas(256);
+  for (const [name, fn] of Object.entries(T)) {
+    for (let v = 0; v < 3; v++) {
+      const b = new Buf(16, 16);
+      fn(b, rng(hash(name + v)));
+      atlas.add(v ? name + '#' + v : name, b);
+    }
+  }
+  // tight uvs (atlas.add pads 2px; inset half texel to avoid bleed)
+  for (const [k, f] of Object.entries(atlas.frames)) {
+    const s = 256, e = 0.02;
+    tiles[k] = { u0: (f.x + e) / s, v0: (f.y + e) / s, u1: (f.x + 16 - e) / s, v1: (f.y + 16 - e) / s };
+  }
+  tileAtlas = atlas;
+  return atlas;
+}
+export const tileVariant = (name, x, z) => { const v = ((x * 73856093) ^ (z * 19349663)) >>> 0; const k = v % 3; return tiles[k ? name + '#' + k : name] ? (k ? name + '#' + k : name) : name; };
+
+// ---------------------------------------------------------------- SPRITES
+export const frames = {}; // name -> atlas frame (+ px size)
+let spriteAtlas;
+
+function humanoid(o, dir, pose) {
+  // dir: 'down' | 'up' | 'side'(facing right)
+  const b = new Buf(20, 32);
+  { const s0 = b.set.bind(b); b.set = (x, y, c) => s0(x, y + 4, c); }
+  const walk = pose.walk ?? -1;
+  const act = pose.act || 'idle';
+  const by = pose.bob || 0;
+  const skel = !!o.skeleton;
+  const skin = o.skin, hair = o.hair, top = o.top, trim = o.trim || shade(top, 0.7), legsC = o.legs || '#4a3a30', boots = o.boots || '#3a2a20';
+  const limbW = skel ? 2 : 3;
+  const liftL = walk === 1 ? 1 : 0, liftR = walk === 3 ? 1 : 0;
+  const swing = walk === 1 ? 1 : walk === 3 ? -1 : 0;
+
+  const drawLegs = () => {
+    if (o.robe) {
+      const sk = o.robe;
+      for (let y = 18; y < 26; y++) { const wv = 4 + Math.floor((y - 18) / 2.5); for (let x = 10 - wv; x < 10 + wv; x++) b.set(x, y + by * 0, x === 10 + wv - 1 ? shade(sk, 0.72) : x === 10 - wv ? shade(sk, 1.12) : sk); }
+      b.rect(6, 25, 8, 1, shade(sk, 0.6));
+      b.rect(dir === 'side' ? 9 + swing : 7, 26 - liftL, 3, 2, boots);
+      b.rect(dir === 'side' ? 11 - swing : 11, 26 - liftR, 3, 2, shade(boots, 0.8));
+      return;
+    }
+    if (dir === 'side') {
+      const back = 8 - swing, front = 10 + swing;
+      b.rect(back, 21, limbW, 5 - liftR, shade(legsC, 0.75)); b.rect(back, 26 - liftR, limbW + 1, 2, shade(boots, 0.75));
+      b.rect(front, 21, limbW, 5 - liftL, legsC); b.rect(front, 26 - liftL, limbW + 1, 2, boots);
+    } else {
+      const lx = skel ? 7 : 7, rx = skel ? 11 : 10;
+      b.rect(lx, 21, limbW, 5 - liftL, legsC); b.rect(lx, 26 - liftL - 1, limbW, 2, boots);
+      b.rect(rx, 21, limbW, 5 - liftR, shade(legsC, 0.85)); b.rect(rx, 26 - liftR - 1, limbW, 2, shade(boots, 0.85));
+      if (!skel) { b.set(lx, 21, shade(legsC, 1.15)); }
+    }
+  };
+  const drawTorso = () => {
+    const y0 = 13 + by;
+    if (skel) {
+      b.rect(7, y0, 6, 8, '#2a2230');
+      for (let k = 0; k < 4; k++) b.rect(7, y0 + 1 + k * 2, 6, 1, skin);
+      b.rect(9, y0, 2, 9, shade(skin, 0.85));
+      b.rect(7, y0 + 7, 6, 2, o.rag || '#7a2a2a');
+      return;
+    }
+    const w = dir === 'side' ? 7 : 9, x0 = dir === 'side' ? 7 : 6;
+    b.brect(x0, y0, w, 8, top, 1.15, 0.75);
+    b.rect(x0, y0 + 6, w, 1, trim);
+    if (o.apron && dir !== 'up') b.rect(x0 + 2, y0 + 2, w - 4, 7, o.apron);
+    if (o.scarf && dir !== 'up') { b.rect(x0 + 1, y0, w - 2, 2, o.scarf); b.rect(dir === 'side' ? x0 : x0 + w - 3, y0 + 2, 2, 3, shade(o.scarf, 0.8)); }
+    if (o.satchel) { if (dir === 'down') b.rect(x0 + w - 2, y0 + 4, 3, 4, o.satchel); if (dir === 'side') b.rect(x0 - 1, y0 + 4, 3, 4, o.satchel); if (dir === 'up') { b.line(x0, y0, x0 + w - 1, y0 + 6, shade(o.satchel, 0.8)); b.rect(x0 + 1, y0 + 4, 3, 4, o.satchel); } }
+    if (o.cloak && dir === 'up') { b.brect(x0 - 1, y0 - 1, w + 2, 10, o.cloak, 1.1, 0.7); }
+  };
+  const drawArms = (front) => {
+    const y0 = 14 + by;
+    const armC = skel ? skin : o.sleeve || top;
+    if (act === 'cast') {
+      if (dir === 'side') { b.rect(10, y0 - 7, limbW, 7, armC); b.rect(10, y0 - 9, limbW, 2, skin); }
+      else { b.rect(3, y0 - 6, 2, 7, armC); b.rect(15, y0 - 6, 2, 7, armC); b.rect(3, y0 - 8, 2, 2, skin); b.rect(15, y0 - 8, 2, 2, skin); }
+      return;
+    }
+    if (act === 'attack') {
+      if (dir === 'side') { b.rect(11, y0 + 1, 6, 2, armC); b.rect(17, y0 + 1, 2, 2, skin); }
+      else if (dir === 'down') { b.rect(4, y0, 2, 6, armC); b.rect(14, y0 + 2, 2, 7, armC); b.rect(14, y0 + 9, 2, 2, skin); }
+      else { b.rect(4, y0 - 2, 2, 6, armC); b.rect(14, y0, 2, 6, armC); }
+      return;
+    }
+    if (dir === 'side') {
+      if (!front) return;
+      b.rect(9 + swing, y0, limbW - 1 + 1, 6, shade(armC, 0.9)); b.rect(9 + swing, y0 + 6, 2, 2, skin);
+    } else {
+      const ly = swing, ry = -swing;
+      b.rect(4, y0 + ly, 2, 6, shade(armC, 0.9)); b.rect(4, y0 + 6 + ly, 2, 2, skin);
+      b.rect(14, y0 + ry, 2, 6, armC); b.rect(14, y0 + 6 + ry, 2, 2, skin);
+    }
+  };
+  const drawHead = () => {
+    const y0 = 2 + by;
+    if (skel) {
+      b.sell(10, y0 + 6, 4.5, 5, skin, 1.12, 0.8);
+      if (dir !== 'up') {
+        const ex = dir === 'side' ? [11, 13] : [7, 11];
+        for (const x of ex) { b.rect(x, y0 + 5, 2, 2, '#120e14'); b.set(x, y0 + 5, '#e05a2a'); }
+        b.rect(dir === 'side' ? 11 : 8, y0 + 9, 4, 1, '#3a3040'); b.set(dir === 'side' ? 12 : 9, y0 + 10, '#3a3040'); b.set(dir === 'side' ? 14 : 11, y0 + 10, '#3a3040');
+      }
+      if (o.helm) { b.rect(5, y0, 10, 4, o.helm); b.rect(5, y0 + 3, 10, 1, shade(o.helm, 0.7)); }
+      return;
+    }
+    // face/skin
+    if (dir === 'up') {
+      b.sell(10, y0 + 6, 5, 5.2, hair, 1.15, 0.75);
+    } else if (dir === 'down') {
+      b.sell(10, y0 + 6.5, 4.8, 4.8, skin, 1.1, 0.85);
+      // hair cap
+      for (let y = y0 + 1; y < y0 + 5; y++) for (let x = 5; x < 15; x++) { const dx = (x + 0.5 - 10) / 5.2, dy = (y + 0.5 - (y0 + 5)) / 4.2; if (dx * dx + dy * dy <= 1) b.set(x, y, y === y0 + 1 ? shade(hair, 1.2) : hair); }
+      b.rect(5, y0 + 4, 2, o.longHair ? 9 : 4, hair); b.rect(13, y0 + 4, 2, o.longHair ? 9 : 4, shade(hair, 0.85));
+      b.rect(7, y0 + 4, 2, 1, hair); b.rect(11, y0 + 4, 1, 1, hair);
+      // eyes
+      if (act === 'hurt') { b.set(7, y0 + 7, '#2a1a1a'); b.set(8, y0 + 8, '#2a1a1a'); b.set(12, y0 + 7, '#2a1a1a'); b.set(11, y0 + 8, '#2a1a1a'); }
+      else { b.rect(7, y0 + 7, 1, 2, o.eye || '#2a2038'); b.rect(12, y0 + 7, 1, 2, o.eye || '#2a2038'); b.set(7, y0 + 7, '#fff'); b.set(12, y0 + 7, '#fff'); }
+      b.set(6, y0 + 9, shade(skin, 0.92)); b.set(13, y0 + 9, shade(skin, 0.92));
+      if (o.beard) { b.rect(7, y0 + 9, 6, 3, o.beard); b.rect(8, y0 + 12, 4, 1, o.beard); } else b.rect(9, y0 + 10, 2, 1, shade(skin, 0.7));
+    } else {
+      b.sell(10.5, y0 + 6.5, 4.5, 4.8, skin, 1.1, 0.85);
+      for (let y = y0 + 1; y < y0 + 11; y++) for (let x = 5; x < 15; x++) {
+        const dx = (x + 0.5 - 10) / 5.2, dy = (y + 0.5 - (y0 + 5.5)) / 5;
+        if (dx * dx + dy * dy <= 1 && (x < 10 || y < y0 + 5)) b.set(x, y, y === y0 + 1 ? shade(hair, 1.2) : hair);
+      }
+      if (o.longHair) b.rect(5, y0 + 6, 4, 7, hair);
+      if (act === 'hurt') { b.set(12, y0 + 7, '#2a1a1a'); b.set(13, y0 + 8, '#2a1a1a'); }
+      else { b.rect(12, y0 + 7, 1, 2, o.eye || '#2a2038'); b.set(12, y0 + 7, '#fff'); }
+      b.set(15, y0 + 8, skin);
+      if (o.beard) b.rect(11, y0 + 9, 4, 3, o.beard);
+    }
+    // hats
+    if (o.hat === 'candle') {
+      b.rect(5, y0 - 1, 10, 3, o.hatC || '#e8e0d0'); b.rect(6, y0 + 1, 8, 1, shade(o.hatC || '#e8e0d0', 0.8));
+      b.rect(9, y0 - 5, 2, 4, '#f4ecd8'); b.set(9, y0 - 6, '#ffd860'); b.set(10, y0 - 7, '#ff9a30'); b.set(10, y0 - 6, '#fff4a0');
+    } else if (o.hat === 'hood') {
+      for (let y = y0; y < y0 + 8; y++) for (let x = 4; x < 16; x++) { const dx = (x + 0.5 - 10) / 6, dy = (y + 0.5 - (y0 + 5)) / 5.5; if (dx * dx + dy * dy <= 1 && (dir === 'up' || y < y0 + 3 || x < 6 || x > 13)) b.set(x, y, y < y0 + 2 ? shade(o.hatC, 1.15) : o.hatC); }
+    } else if (o.hat === 'cap') {
+      b.rect(5, y0, 10, 3, o.hatC); b.rect(dir === 'side' ? 11 : 4, y0 + 2, dir === 'side' ? 5 : 12, 1, shade(o.hatC, 0.7));
+    }
+    if (o.quill && dir !== 'down') { b.line(5, y0 + 2, 2, y0 - 3, '#e8f0f0'); b.set(3, y0 - 2, '#7ab8c8'); b.set(2, y0 - 3, '#7ab8c8'); }
+    if (o.quill && dir === 'down') { b.line(14, y0 + 2, 17, y0 - 3, '#e8f0f0'); b.set(16, y0 - 2, '#7ab8c8'); b.set(17, y0 - 3, '#7ab8c8'); }
+  };
+  // cloak behind body (down/side)
+  if (o.cloak && dir === 'down') { b.rect(5, 14 + by, 10, 9, shade(o.cloak, 0.75)); }
+  if (o.cloak && dir === 'side') { b.rect(5, 13 + by, 4, 10, shade(o.cloak, 0.8)); b.rect(4, 20 + by, 2, 3, shade(o.cloak, 0.7)); }
+  if (dir === 'side') drawArms(false);
+  drawLegs();
+  drawTorso();
+  if (dir !== 'side' || act !== 'idle' || true) drawArms(true);
+  drawHead();
+  b.outline(OUT);
+  return b;
+}
+
+function wolf(o, dir, pose) {
+  const fur = o.fur, dark = shade(fur, 0.68), light = shade(fur, 1.2), scarf = o.scarf;
+  const walk = pose.walk ?? -1;
+  const lift = (k) => (walk >= 0 ? ((walk + k) % 4 === 0 ? 1 : (walk + k) % 4 === 2 ? -1 : 0) : 0);
+  let b;
+  if (dir === 'side') {
+    b = new Buf(30, 22);
+    const by = pose.act === 'attack' ? -1 : 0, hx = pose.act === 'attack' ? 2 : 0;
+    // tail
+    const tw = walk >= 0 ? (walk % 2) : 0;
+    b.line(6, 11, 2, 6 - tw, fur); b.line(6, 12, 3, 7 - tw, dark); b.set(2, 5 - tw, light);
+    // back legs
+    b.rect(8 + lift(0), 15, 2, 5, dark); b.rect(11 - lift(0), 15, 2, 5, fur);
+    b.rect(18 + lift(2), 15, 2, 5, dark); b.rect(21 - lift(2), 15, 2, 5, fur);
+    for (const x of [8 + lift(0), 11 - lift(0), 18 + lift(2), 21 - lift(2)]) b.rect(x, 19, 3, 1, '#2a2228');
+    b.sell(14, 12 + by, 9, 4.6, fur, 1.18, 0.75);
+    b.rect(7, 9 + by, 12, 2, dark);
+    b.sell(21, 12 + by, 4, 4, light, 1.1, 0.85);
+    // head
+    b.sell(24 + hx, 8 + by, 4.2, 3.6, fur, 1.18, 0.8);
+    b.rect(26 + hx, 8 + by, 3, 3, light); b.set(29 + hx, 8 + by, '#1a1418');
+    if (pose.act === 'attack') { b.rect(26 + hx, 11 + by, 3, 1, '#c04040'); b.set(27 + hx, 10 + by, '#fff'); }
+    b.rect(21 + hx, 3 + by, 2, 3, fur); b.set(21 + hx, 3 + by, dark); b.set(22 + hx, 4 + by, '#d89a9a');
+    b.set(25 + hx, 7 + by, '#2a1810'); b.set(25 + hx, 6 + by, o.eye || '#e8b040');
+    if (scarf) { b.rect(19, 9 + by, 3, 6, scarf); b.set(18, 14 + by, shade(scarf, 0.8)); b.set(18, 15 + by, shade(scarf, 0.8)); }
+  } else if (dir === 'down') {
+    b = new Buf(22, 24);
+    b.sell(11, 8, 6, 4.5, dark, 1.1, 0.8);
+    const tw = walk >= 0 ? walk % 2 : 0;
+    b.rect(10 + tw, 1, 2, 4, fur);
+    b.rect(6, 17 + lift(0), 3, 5, fur); b.rect(13, 17 - lift(0), 3, 5, fur);
+    b.rect(6, 21 + lift(0), 3, 1, '#2a2228'); b.rect(13, 21 - lift(0), 3, 1, '#2a2228');
+    if (scarf) { b.rect(6, 15, 10, 2, scarf); b.rect(13, 17, 2, 3, shade(scarf, 0.8)); }
+    b.sell(11, 12, 5.2, 4.4, fur, 1.18, 0.8);
+    b.rect(5, 6, 3, 4, fur); b.rect(14, 6, 3, 4, fur); b.set(6, 7, '#d89a9a'); b.set(15, 7, '#d89a9a');
+    b.rect(9, 14, 4, 3, light); b.rect(10, 14, 2, 1, '#1a1418');
+    b.set(8, 11, o.eye || '#e8b040'); b.set(13, 11, o.eye || '#e8b040'); b.set(8, 12, '#2a1810'); b.set(13, 12, '#2a1810');
+    if (pose.act === 'attack') b.rect(9, 17, 4, 1, '#c04040');
+  } else {
+    b = new Buf(22, 24);
+    b.rect(6, 15 + lift(0), 3, 6, dark); b.rect(13, 15 - lift(0), 3, 6, dark);
+    b.sell(11, 13, 6, 5.5, fur, 1.15, 0.78);
+    b.rect(9, 9, 4, 8, dark);
+    const tw = walk >= 0 ? (walk % 2 ? 1 : -1) : 0;
+    b.line(11, 18, 11 + tw * 2, 22, light); b.line(12, 18, 12 + tw * 2, 22, fur);
+    b.sell(11, 6, 4.5, 3.8, fur, 1.18, 0.8);
+    b.rect(6, 1, 3, 4, fur); b.rect(13, 1, 3, 4, fur);
+    if (scarf) b.rect(7, 9, 8, 2, scarf);
+  }
+  b.outline(OUT);
+  return b;
+}
+
+function rat(pose) {
+  const b = new Buf(22, 14), walk = pose.walk ?? -1, fur = '#7a6658', dk = '#584538';
+  const l = walk >= 0 ? walk % 2 : 0, lunge = pose.act === 'attack' ? 2 : 0;
+  b.line(4, 9, 0, 11, '#c49a8a'); b.line(1, 11, 0, 12, '#c49a8a');
+  b.rect(6 + l, 10, 2, 3, dk); b.rect(13 - l + lunge, 10, 2, 3, dk);
+  b.sell(10 + lunge * 0.5, 8, 6.5, 3.6, fur, 1.18, 0.75);
+  for (let k = 0; k < 4; k++) { b.rect(6 + k * 2, 3 - (k % 2), 1, 2, '#e8dcc0'); }
+  b.sell(16 + lunge, 7, 3.4, 2.8, fur, 1.2, 0.8);
+  b.rect(19 + lunge, 7, 2, 2, '#b88a80'); b.set(20 + lunge, 7, '#3a2020');
+  b.rect(14 + lunge, 3, 2, 2, '#c08a80'); b.set(17 + lunge, 6, '#ff4030');
+  if (pose.act === 'attack') { b.set(19 + lunge, 9, '#fff'); b.set(20 + lunge, 9, '#fff'); }
+  b.outline(OUT);
+  return b;
+}
+
+function wisp(f) {
+  const b = new Buf(16, 20), o = [0, 1, 0, -1][f];
+  for (let y = 0; y < 20; y++) for (let x = 0; x < 16; x++) {
+    const cx = 8 + Math.sin(y * 0.45 + f) * 0.8 * (1 - y / 20) + (y < 8 ? o * (8 - y) / 8 : 0);
+    const t = y < 10 ? (y - 1) / 9 : 1;
+    const rx = y < 10 ? 5.5 * Math.sqrt(Math.max(0, t)) : 5.5 * Math.sqrt(Math.max(0, 1 - ((y - 10) / 8) ** 2));
+    const d = Math.abs(x + 0.5 - cx) / Math.max(rx, 0.01);
+    if (d > 1 || rx < 0.3) continue;
+    b.set(x, y, d < 0.35 && y > 8 ? '#fffbe0' : d < 0.65 ? '#ffd04a' : d < 0.85 ? '#ff8a2a' : '#d4441e');
+  }
+  b.rect(5, 11, 2, 2, '#4a1408'); b.rect(9, 11, 2, 2, '#4a1408'); b.rect(7, 14, 2, 1, '#4a1408');
+  return b;
+}
+
+function cindermaw(pose) {
+  const b = new Buf(60, 42), walk = pose.walk ?? -1;
+  const body = '#2e2629', dk = '#1e181b', hi = '#4a3e40';
+  const lf = (k) => (walk >= 0 ? [0, 2, 0, -2][(walk + k) % 4] : 0);
+  const pounce = pose.act === 'pounce', breath = pose.act === 'breath';
+  const by = pounce ? -3 : 0;
+  // tail
+  for (let i = 0; i < 12; i++) b.sell(8 - i * 0.6, 20 - i * 0.9 + by, 2.6 - i * 0.12, 2.2 - i * 0.1, body);
+  b.sell(1.5, 9 + by, 2.5, 3, '#ff8a2a'); b.set(1, 7 + by, '#ffd04a');
+  // legs
+  const legs = [[12, 0, dk], [17, 2, body], [36, 2, dk], [41, 0, body]];
+  for (const [x, k, c] of legs) { const ox = pounce ? (x > 30 ? 3 : -3) : lf(k); b.rect(x + ox, 27 + by, 5, 10, c); b.rect(x + ox - 1, 36 + by, 7, 3, c); for (let i = 0; i < 3; i++) b.set(x + ox + i * 2, 39 + by, '#d8ccb0'); }
+  b.sell(27, 23 + by, 17, 9, body, 1.2, 0.8);
+  b.sell(40, 22 + by, 7, 8, hi, 1.1, 0.85);
+  // glowing cracks
+  const cr = [[14, 20, 20, 25], [20, 25, 24, 21], [28, 19, 33, 26], [33, 26, 36, 22]];
+  for (const [x0, y0, x1, y1] of cr) b.line(x0, y0 + by, x1, y1 + by, '#ff7a2a');
+  // mane spikes
+  for (let i = 0; i < 9; i++) {
+    const x = 22 + i * 3, h = 6 + ((i * 7) % 4) + (i > 4 ? 3 : 0);
+    for (let k = 0; k < h; k++) { const w = Math.max(1, Math.round((h - k) / 3)); b.rect(x - w + 1 + Math.floor(k / 3), 16 - k + by, w, 1, k > h - 3 ? '#fff0a0' : k > h / 2 ? '#ffb040' : '#e0602a'); }
+  }
+  // head
+  const hx = breath ? 2 : 0;
+  b.sell(48 + hx, 17 + by, 8, 7, body, 1.2, 0.8);
+  b.rect(52 + hx, 17 + by, 7, 5, hi);
+  if (breath || pounce) { b.rect(52 + hx, 22 + by, 7, 3, dk); b.rect(53 + hx, 22 + by, 6, 1, '#ff9a30'); for (let i = 0; i < 3; i++) b.set(53 + hx + i * 2, 21 + by, '#f0e8d0'); }
+  else { b.rect(52 + hx, 21 + by, 7, 2, dk); for (let i = 0; i < 3; i++) b.set(53 + hx + i * 2, 21 + by, '#f0e8d0'); }
+  b.set(58 + hx, 17 + by, '#120e10');
+  b.rect(49 + hx, 14 + by, 3, 2, '#ffe060'); b.set(50 + hx, 14 + by, '#fff');
+  b.rect(44 + hx, 6 + by, 3, 6, body); b.rect(47 + hx, 7 + by, 2, 5, dk); b.set(45 + hx, 6 + by, '#ff8a2a');
+  b.outline('#0e0a0c');
+  return b;
+}
+
+// ---- props
+function tree(kind, r) {
+  if (kind === 'pine') {
+    const b = new Buf(28, 50);
+    b.rect(12, 38, 4, 11, '#5a3e2a'); b.rect(12, 38, 1, 11, '#7a5a3e');
+    for (let t = 0; t < 4; t++) {
+      const y0 = 4 + t * 9, w = 6 + t * 3;
+      for (let y = 0; y < 13; y++) { const ww = Math.round((w * y) / 13) + 1; for (let x = -ww; x <= ww; x++) { const c = x < -ww / 3 ? '#4f8a48' : x > ww / 3 ? '#2a5232' : '#3a6e3e'; b.set(14 + x, y0 + y, r() < 0.08 ? '#5e9a56' : c); } }
+    }
+    b.outline(OUT); return b;
+  }
+  if (kind === 'dead') {
+    const b = new Buf(26, 40);
+    b.rect(11, 14, 4, 25, '#5e5450'); b.rect(11, 14, 1, 25, '#7a706a');
+    b.line(12, 20, 4, 10, '#5e5450'); b.line(13, 18, 21, 8, '#5e5450'); b.line(5, 11, 3, 5, '#5e5450'); b.line(20, 9, 23, 4, '#5e5450'); b.line(13, 14, 13, 4, '#5e5450');
+    b.outline(OUT); return b;
+  }
+  const b = new Buf(36, 50);
+  const pal = kind === 'ash' ? ['#c4612e', '#d9843a', '#a8462a', '#e8b04a'] : ['#4f8a3c', '#62a048', '#3a6a30', '#86b85a'];
+  b.rect(15, 30, 6, 19, '#5e4836'); b.rect(15, 30, 2, 19, '#7a624a'); b.rect(13, 46, 10, 3, '#5e4836');
+  b.line(17, 34, 10, 26, '#5e4836'); b.line(19, 33, 26, 27, '#5e4836');
+  const blobs = [[18, 14, 12, 10], [9, 22, 8, 7], [27, 22, 8, 7], [18, 25, 11, 6], [12, 10, 6, 6], [24, 11, 7, 6]];
+  for (const [x, y, rx, ry] of blobs) b.sell(x, y, rx, ry, pal[0], 1.12, 0.78);
+  for (let k = 0; k < 40; k++) { const x = 6 + r() * 24, y = 4 + r() * 26; if (b.alpha(x | 0, y | 0)) b.set(x, y, pick(r, pal)); }
+  for (let k = 0; k < 10; k++) { const x = 8 + r() * 16, y = 5 + r() * 10; if (b.alpha(x | 0, y | 0)) b.set(x, y, shade(pal[3], 1.2)); }
+  b.outline(OUT); return b;
+}
+function bush(berry) {
+  const b = new Buf(18, 13);
+  b.sell(9, 8, 8, 4.8, '#3f7234', 1.2, 0.72); b.sell(6, 6, 4, 3, '#4f8a3c'); b.sell(12, 6, 4, 3, '#477d36');
+  if (berry) for (const [x, y] of [[5, 8], [10, 6], [13, 9], [8, 10]]) { b.set(x, y, '#c03a4a'); b.set(x, y - 1, '#ff8090'); }
+  b.outline(OUT); return b;
+}
+function grassTuft(v) {
+  const b = new Buf(10, 7);
+  const c = v === 1 ? ['#7c8744', '#6d7b3c', '#a89a4a'] : ['#679a48', '#5a8a3e', '#86b85a'];
+  for (let i = 0; i < 6; i++) { const x = 1 + i * 1.5, h = 3 + ((i * 5) % 4); b.line(x, 6, x + (i % 2 ? 1 : -1), 6 - h, c[i % 3]); }
+  return b;
+}
+function flowers(r) {
+  const b = new Buf(12, 8);
+  for (let k = 0; k < 4; k++) { const x = 1 + k * 3, h = 3 + (k % 2) * 2; b.line(x, 7, x, 7 - h, '#4f8a3c'); const c = pick(r, ['#f2e6c9', '#e8b04a', '#d97a7a', '#b9a3e3']); b.set(x, 6 - h, c); b.set(x - 1, 7 - h, c); b.set(x + 1, 7 - h, c); b.set(x, 7 - h, '#fff8c0'); }
+  return b;
+}
+function rock(big) {
+  const b = new Buf(big ? 22 : 14, big ? 16 : 10);
+  if (big) { b.sell(11, 10, 10, 6, '#7a7682', 1.2, 0.7); b.sell(7, 7, 5, 4, '#86828e', 1.15, 0.8); b.set(14, 5, '#4e6a3a'); b.set(15, 5, '#5d7a45'); }
+  else { b.sell(7, 6, 6, 3.8, '#7a7682', 1.2, 0.7); }
+  b.outline(OUT); return b;
+}
+function torchPost(f) {
+  const b = new Buf(8, 22);
+  b.rect(3, 6, 2, 16, '#5e4430'); b.rect(2, 5, 4, 2, '#3a2a1c');
+  return b.outline(OUT);
+}
+function lanternPost() {
+  const b = new Buf(12, 30);
+  b.rect(5, 6, 2, 24, '#3a3440'); b.rect(3, 28, 6, 2, '#3a3440'); b.rect(5, 4, 5, 1, '#3a3440');
+  b.rect(8, 5, 3, 5, '#2a2430'); b.rect(8, 6, 3, 3, '#ffd060');
+  return b.outline(OUT);
+}
+function fence() {
+  const b = new Buf(18, 12);
+  b.rect(1, 2, 2, 10, '#7a5a3a'); b.rect(15, 2, 2, 10, '#7a5a3a'); b.rect(0, 4, 18, 2, '#8a6a46'); b.rect(0, 8, 18, 2, '#7a5a3a');
+  return b.outline(OUT);
+}
+function sign() {
+  const b = new Buf(14, 16);
+  b.rect(6, 7, 2, 9, '#5e4430'); b.brect(1, 1, 12, 7, '#9a7448'); b.rect(3, 3, 8, 1, '#5a4028'); b.rect(3, 5, 6, 1, '#5a4028');
+  return b.outline(OUT);
+}
+function barrel() { const b = new Buf(12, 15); b.sell(6, 8, 5, 6.5, '#8a5e3a', 1.2, 0.72); b.rect(1, 4, 10, 1, '#4a4048'); b.rect(1, 11, 10, 1, '#4a4048'); b.rect(3, 1, 6, 2, '#6a4a2e'); return b.outline(OUT); }
+function crate() { const b = new Buf(14, 14); b.brect(1, 1, 12, 12, '#9a7448'); b.rect(1, 1, 12, 1, '#c09868'); b.line(2, 2, 11, 11, '#6a4a2e'); b.line(11, 2, 2, 11, '#6a4a2e'); return b.outline(OUT); }
+function tent() {
+  const b = new Buf(34, 26);
+  for (let y = 0; y < 22; y++) { const w = Math.round(y * 0.75); for (let x = -w; x <= w; x++) b.set(17 + x, 3 + y, x < 0 ? '#8a6a52' : '#6e5440'); }
+  for (let y = 10; y < 25; y++) { const w = Math.round((y - 10) * 0.35); for (let x = -w; x <= w; x++) b.set(17 + x, y, '#1e1418'); }
+  b.line(17, 0, 17, 4, '#5e4430'); b.rect(15, 0, 4, 2, '#7a2a2a');
+  return b.outline(OUT);
+}
+function bones() { const b = new Buf(16, 9); b.rect(2, 6, 9, 2, '#e0d4b8'); b.rect(1, 5, 2, 2, '#e0d4b8'); b.rect(10, 5, 2, 2, '#e0d4b8'); b.sell(12, 4, 3, 3, '#e8dcc0'); b.rect(11, 3, 1, 1, '#2a2020'); b.rect(13, 3, 1, 1, '#2a2020'); b.line(4, 3, 9, 6, '#d0c4a8'); return b.outline(OUT); }
+function cage(broken) {
+  const b = new Buf(26, 28);
+  b.rect(1, 1, 24, 2, '#4a4048'); b.rect(1, 25, 24, 2, '#4a4048');
+  for (let x = 2; x < 25; x += 4) { if (broken && (x === 10 || x === 14)) { b.rect(x, 1, 2, 5, '#6a6070'); b.rect(x, 21, 2, 4, '#6a6070'); continue; } b.rect(x, 3, 2, 22, '#6a6070'); b.set(x, 3, '#8a8090'); }
+  b.rect(11, 0, 4, 1, '#4a4048');
+  return b.outline(OUT);
+}
+function chest(open) {
+  const b = new Buf(18, 16);
+  b.brect(1, 6, 16, 9, '#8a5a2e'); b.rect(1, 10, 16, 1, '#c8a040');
+  if (open) { b.brect(1, 1, 16, 5, '#6a4224'); b.rect(3, 6, 12, 2, '#ffe080'); }
+  else { b.sell(9, 6, 8, 3.5, '#9a6634', 1.2, 0.8); b.rect(1, 6, 16, 1, '#c8a040'); }
+  b.rect(8, 8, 2, 3, '#e8c050'); b.rect(1, 6, 1, 9, '#c8a040'); b.rect(16, 6, 1, 9, '#c8a040');
+  return b.outline(OUT);
+}
+function campfire() {
+  const b = new Buf(18, 9);
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; b.sell(9 + Math.cos(a) * 7, 5 + Math.sin(a) * 2.6, 1.8, 1.4, '#7a7682'); }
+  b.line(4, 6, 13, 3, '#6a4428'); b.line(4, 3, 13, 6, '#5a3820'); b.rect(7, 4, 4, 2, '#ff8030');
+  return b.outline(OUT);
+}
+function anvil() { const b = new Buf(20, 14); b.rect(6, 8, 8, 5, '#3a3440'); b.rect(4, 12, 12, 2, '#2a2430'); b.brect(1, 3, 17, 5, '#5a5468', 1.3, 0.7); b.rect(17, 4, 3, 2, '#5a5468'); return b.outline(OUT); }
+function forgeHearth() {
+  const b = new Buf(26, 24);
+  b.brect(1, 6, 24, 17, '#5a3e36', 1.15, 0.7); b.rect(5, 10, 16, 9, '#1a0e0a'); b.rect(6, 14, 14, 5, '#e0602a'); b.rect(8, 15, 10, 3, '#ffc050');
+  b.rect(9, 0, 8, 7, '#4a3430');
+  return b.outline(OUT);
+}
+function tome() { const b = new Buf(14, 20); b.rect(4, 9, 6, 11, '#6e6a76'); b.rect(2, 18, 10, 2, '#5a5662'); b.brect(1, 4, 12, 6, '#7a2a4a'); b.rect(6, 4, 2, 6, '#e8c050'); b.rect(2, 5, 4, 1, '#f0e0c0'); b.rect(8, 5, 4, 1, '#f0e0c0'); return b.outline(OUT); }
+function brazier() { const b = new Buf(14, 18); b.rect(6, 8, 2, 8, '#4a4048'); b.rect(3, 15, 8, 3, '#4a4048'); b.sell(7, 6, 6, 3, '#5e5468', 1.2, 0.7); b.rect(3, 4, 8, 2, '#ff8030'); return b.outline(OUT); }
+function statue() {
+  const b = new Buf(18, 36);
+  b.brect(2, 28, 14, 8, '#6e6a76'); b.rect(5, 12, 8, 16, '#8a8692'); b.sell(9, 9, 4, 4, '#8a8692'); b.rect(3, 14, 2, 10, '#8a8692');
+  b.line(13, 14, 16, 4, '#8a8692'); b.rect(5, 26, 8, 2, '#5e5a66'); b.set(8, 8, '#3a3640'); b.set(10, 8, '#3a3640');
+  for (let k = 0; k < 6; k++) b.set(5 + (k * 3) % 8, 14 + k * 2, '#5d7a45');
+  return b.outline(OUT);
+}
+function shrine() {
+  const b = new Buf(28, 22);
+  b.brect(2, 12, 24, 10, '#8a8692', 1.15, 0.7); b.rect(4, 8, 20, 4, '#a6a2ae'); b.rect(10, 2, 8, 6, '#a6a2ae'); b.rect(13, 3, 2, 4, '#c8a040');
+  for (const x of [5, 9, 19, 23]) { b.rect(x, 5, 1, 3, '#f4ecd8'); b.set(x, 4, '#ffd060'); }
+  b.rect(6, 14, 16, 2, '#6a4a8a');
+  return b.outline(OUT);
+}
+function pillarTop() { const b = new Buf(16, 6); return b; }
+function grave() { const b = new Buf(12, 16); b.sell(6, 6, 5, 5, '#7a7682'); b.rect(1, 6, 10, 9, '#7a7682'); b.rect(1, 13, 10, 2, '#5e5a66'); b.rect(5, 4, 2, 6, '#5a5662'); b.rect(3, 6, 6, 1, '#5a5662'); return b.outline(OUT); }
+function well() { const b = new Buf(22, 26); b.brect(1, 14, 20, 11, '#7a7682', 1.2, 0.7); b.rect(3, 14, 16, 3, '#1a2a3a'); b.rect(2, 3, 2, 12, '#5e4430'); b.rect(18, 3, 2, 12, '#5e4430'); b.rect(0, 1, 22, 3, '#8a3a2c'); b.rect(10, 4, 1, 8, '#c8b890'); b.rect(9, 11, 3, 3, '#6a4a2e'); return b.outline(OUT); }
+function banner() { const b = new Buf(10, 26); b.rect(4, 0, 2, 26, '#4a3a30'); b.rect(0, 2, 10, 1, '#4a3a30'); b.rect(1, 3, 8, 12, '#7a2a2a'); b.rect(3, 6, 4, 4, '#e8c050'); b.set(2, 15, '#7a2a2a'); b.set(7, 15, '#7a2a2a'); return b.outline(OUT); }
+
+// ingredient nodes
+function nodeSprite(kind) {
+  let b;
+  switch (kind) {
+    case 'emberMoss': b = new Buf(16, 8); for (let k = 0; k < 18; k++) b.sell(2 + (k * 7) % 12, 4 + (k % 3), 2, 1.6, k % 3 ? '#c4402a' : '#ff8a3a'); b.set(5, 2, '#ffd060'); b.set(10, 3, '#ffd060'); break;
+    case 'clay': b = new Buf(16, 9); b.sell(8, 6, 7, 3.5, '#b0683e', 1.2, 0.72); b.sell(6, 5, 3, 2, '#c87a4a'); break;
+    case 'ash': b = new Buf(16, 9); b.sell(8, 6, 7, 3, '#8a8486', 1.2, 0.7); b.sell(9, 4, 3, 2, '#a09a9c'); b.set(6, 5, '#ff8a3a'); b.set(11, 6, '#e05a2a'); break;
+    case 'rime': b = new Buf(14, 18); for (const [x, h, w] of [[4, 12, 3], [7, 16, 3], [10, 10, 2]]) { b.rect(x, 17 - h, w, h, '#8ad0f0'); b.rect(x, 17 - h, 1, h, '#e0f8ff'); b.set(x + 1, 16 - h, '#c8f0ff'); } break;
+    case 'herb': b = new Buf(12, 12); for (let k = 0; k < 5; k++) { const a = -1.2 + k * 0.6; b.line(6, 11, 6 + Math.sin(a) * 5, 11 - Math.cos(a) * 7, '#5ab048'); } b.set(6, 3, '#f0f0a0'); b.set(4, 5, '#f0f0a0'); break;
+    case 'amber': b = new Buf(16, 12); b.sell(8, 8, 7, 4, '#6e4e36', 1.15, 0.75); b.rect(2, 5, 12, 1, '#8a6a4a'); b.sell(6, 5, 2, 2.5, '#f0a030'); b.sell(10, 4, 1.6, 2, '#ffc050'); b.set(6, 4, '#fff0b0'); break;
+    case 'water': b = new Buf(14, 10); b.sell(7, 6, 6, 3, '#5d93b8', 1.3, 0.8); b.set(5, 5, '#e0f8ff'); b.set(9, 6, '#e0f8ff'); break;
+    default: b = new Buf(8, 8); b.rect(0, 0, 8, 8, '#f0f');
+  }
+  return b.outline(OUT);
+}
+
+// effects
+function glow() { const b = new Buf(32, 32); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const d = Math.hypot(x + 0.5 - 16, y + 0.5 - 16) / 16; if (d < 1) { const a = Math.pow(1 - d, 2); b.set(x, y, [255, 255, 255, Math.round(a * 255)]); } } return b; }
+function shadowBlob() { const b = new Buf(32, 16); for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) { const d = Math.hypot((x + 0.5 - 16) / 16, (y + 0.5 - 8) / 8); if (d < 1) b.set(x, y, [10, 6, 16, Math.round(Math.min(1, (1 - d) * 2.2) * 150)]); } return b; }
+function ringFx() { const b = new Buf(48, 48); b.ring(24, 24, 23, '#ffffff', 2); b.ring(24, 24, 19, [255, 255, 255, 90], 1); return b; }
+function discFx() { const b = new Buf(48, 48); for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) { const d = Math.hypot(x + 0.5 - 24, y + 0.5 - 24) / 24; if (d < 1) b.set(x, y, [255, 255, 255, Math.round((0.25 + 0.75 * d * d) * 200)]); } return b; }
+function magicCircle() {
+  const b = new Buf(48, 48); b.ring(24, 24, 23, '#ffffff', 1); b.ring(24, 24, 18, '#ffffff', 1); b.ring(24, 24, 9, '#ffffff', 1);
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2, a2 = a + (Math.PI * 2) / 3; b.line(24 + Math.cos(a) * 18, 24 + Math.sin(a) * 18, 24 + Math.cos(a2) * 18, 24 + Math.sin(a2) * 18, [255, 255, 255, 180]); }
+  for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; b.rect(24 + Math.cos(a) * 20.5 - 1, 24 + Math.sin(a) * 20.5 - 1, 2, 2, '#fff'); }
+  return b;
+}
+function slashFx() {
+  const b = new Buf(40, 40);
+  for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) {
+    const dx = x + 0.5 - 20, dy = y + 0.5 - 20, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+    if (a < -2.2 || a > 0.4) continue;
+    const t = (a + 2.2) / 2.6, inner = 13 - t * 4, outer = 19;
+    if (d > inner && d < outer) { const e = 1 - Math.abs((d - (inner + outer) / 2) / ((outer - inner) / 2)); b.set(x, y, [255, 255, 255, Math.round(Math.min(1, e * 1.6) * t * 255)]); }
+  }
+  return b;
+}
+function sparkFx() { const b = new Buf(7, 7); b.rect(3, 0, 1, 7, '#fff'); b.rect(0, 3, 7, 1, '#fff'); b.rect(2, 2, 3, 3, '#fff'); return b; }
+function emberFx() { const b = new Buf(3, 3); b.rect(0, 1, 3, 1, '#fff'); b.rect(1, 0, 1, 3, '#fff'); return b; }
+function fireballFx() { const b = new Buf(14, 14); b.ell(7, 7, 6.5, 6.5, '#ff6a20'); b.ell(7, 7, 4.5, 4.5, '#ffb040'); b.ell(6.5, 6.5, 2.5, 2.5, '#fff6c0'); return b; }
+function rockFx() { const b = new Buf(12, 12); b.sell(6, 6, 5.5, 5, '#8a7a6a', 1.25, 0.7); b.set(4, 4, '#b0a090'); b.set(7, 8, '#5a4a3a'); return b.outline(OUT); }
+function frostFx() { const b = new Buf(8, 18); for (let y = 0; y < 18; y++) { const w = y < 6 ? y / 2 : (18 - y) / 4; for (let x = -w; x <= w; x++) b.set(4 + x, y, Math.abs(x) < w / 2 ? '#e8faff' : '#7ac8f0'); } return b; }
+function healFx() { const b = new Buf(9, 9); b.rect(3, 0, 3, 9, '#b0ffb0'); b.rect(0, 3, 9, 3, '#b0ffb0'); b.rect(4, 1, 1, 7, '#fff'); b.rect(1, 4, 7, 1, '#fff'); return b; }
+function debrisFx() { const b = new Buf(5, 5); b.brect(0, 0, 5, 5, '#7a7682'); return b; }
+function boneShard() { const b = new Buf(6, 6); b.rect(0, 2, 6, 2, '#e8dcc0'); b.set(0, 1, '#e8dcc0'); b.set(5, 4, '#e8dcc0'); return b.outline(OUT); }
+function boltFx() { const b = new Buf(8, 32); let x = 4; for (let y = 0; y < 32; y++) { x += Math.round(Math.sin(y * 1.7) * 1.4); b.set(x, y, '#fff'); b.set(x + 1, y, '#bfe0ff'); b.set(x - 1, y, [180, 210, 255, 140]); } return b; }
+
+// weapons (drawn pointing up, grip at bottom)
+function weaponSprite(id) {
+  let b;
+  switch (id) {
+    case 'ironQuill': b = new Buf(8, 22); for (let y = 2; y < 16; y++) { const w = y < 5 ? 1 : 2; b.rect(4 - w + (y < 8 ? 1 : 0), y, w * 2 - (y < 5 ? 0 : 1), 1, y % 3 ? '#c8d4e0' : '#e8f0f8'); } b.set(4, 1, '#fff'); b.rect(1, 15, 6, 1, '#c8a040'); b.rect(3, 16, 2, 5, '#5a3a2a'); b.set(3, 21, '#c8a040'); b.line(5, 4, 6, 12, '#7ab8c8'); break;
+    case 'boneClub': b = new Buf(10, 22); b.rect(4, 10, 2, 11, '#d8ccb0'); b.sell(5, 6, 4, 5.5, '#e8dcc0', 1.15, 0.75); b.set(3, 3, '#2a2020'); b.set(6, 5, '#2a2020'); b.rect(3, 17, 4, 2, '#6a4a2e'); break;
+    case 'fangSaber': b = new Buf(10, 24); for (let y = 1; y < 17; y++) { const off = Math.round(Math.sin((y / 17) * Math.PI) * 2); b.rect(3 + off, y, 3 - (y < 3 ? 1 : 0), 1, y % 4 ? '#f0e8d0' : '#d8ccb0'); b.set(3 + off, y, '#fffaf0'); } b.rect(1, 17, 8, 1, '#8a5a3a'); b.rect(4, 18, 2, 5, '#4a3020'); break;
+    case 'cinderPike': b = new Buf(8, 32); b.rect(3, 8, 2, 24, '#2e2629'); b.line(4, 0, 4, 8, '#ff8a2a'); b.rect(2, 3, 4, 5, '#3a3034'); b.set(4, 1, '#fff0a0'); b.set(4, 4, '#ffd060'); b.rect(2, 9, 4, 1, '#e0602a'); break;
+    default: b = new Buf(6, 16); b.rect(2, 0, 2, 16, '#ccc');
+  }
+  return b.outline(OUT);
+}
+
+// ---------------------------------------------------------------- ICONS (DOM data URLs)
+export const icons = {};
+const iconBufs = {};
+function icon(name, fn) { const b = new Buf(16, 16); fn(b); b.outline(OUT); iconBufs[name] = b; icons[name] = b.canvas().toDataURL(); }
+function buildIcons() {
+  icon('ash', (b) => { b.sell(8, 10, 6, 4, '#8a8486', 1.25, 0.7); b.sell(8, 8, 3.5, 2.5, '#a09a9c'); b.set(6, 9, '#ff8a3a'); b.set(10, 10, '#e05a2a'); });
+  icon('emberMoss', (b) => { for (let k = 0; k < 9; k++) b.sell(4 + (k * 5) % 9, 7 + (k % 3) * 2, 2.2, 1.8, k % 2 ? '#c4402a' : '#ff8a3a'); b.set(7, 6, '#ffe070'); });
+  icon('clay', (b) => { b.sell(8, 9, 6, 4.5, '#b0683e', 1.25, 0.72); b.rect(6, 6, 4, 2, '#c87a4a'); });
+  icon('boneDust', (b) => { b.rect(4, 4, 8, 9, '#c8b890'); b.rect(5, 3, 6, 1, '#8a7a5a'); b.rect(5, 7, 6, 5, '#f0e8d4'); b.set(7, 8, '#d0c4a8'); });
+  icon('rime', (b) => { b.rect(5, 4, 3, 10, '#8ad0f0'); b.rect(8, 2, 3, 12, '#a0e0ff'); b.rect(5, 4, 1, 10, '#e0f8ff'); b.rect(8, 2, 1, 12, '#ffffff'); });
+  icon('water', (b) => { b.rect(5, 6, 6, 8, '#5d93b8'); b.rect(6, 3, 4, 3, '#a8c8d8'); b.rect(6, 2, 4, 1, '#6a4a2e'); b.rect(6, 7, 2, 4, '#a0d8f0'); });
+  icon('herb', (b) => { for (let k = 0; k < 5; k++) { const a = -1.2 + k * 0.6; b.line(8, 14, 8 + Math.sin(a) * 6, 14 - Math.cos(a) * 9, '#5ab048'); } b.set(8, 5, '#f0f0a0'); });
+  icon('amber', (b) => { b.sell(8, 8, 5, 6, '#f0a030', 1.3, 0.7); b.set(6, 5, '#fff0b0'); b.set(9, 10, '#a85a10'); });
+  icon('bone', (b) => { b.line(3, 12, 12, 3, '#e8dcc0'); b.line(4, 12, 13, 3, '#d0c4a8'); b.sell(3, 12, 2, 2, '#e8dcc0'); b.sell(13, 3, 2, 2, '#e8dcc0'); b.sell(2, 10, 1.5, 1.5, '#e8dcc0'); b.sell(11, 2, 1.5, 1.5, '#e8dcc0'); });
+  icon('fang', (b) => { for (let y = 2; y < 14; y++) { const w = Math.max(1, Math.round((14 - y) / 3)); b.rect(7 - w + Math.round(Math.sin(y / 4)), y, w * 2, 1, '#f4ecd8'); } b.rect(5, 2, 6, 2, '#b07a5a'); });
+  icon('hide', (b) => { b.sell(8, 8, 6.5, 5, '#8a6448', 1.2, 0.75); b.rect(2, 5, 2, 2, '#8a6448'); b.rect(12, 10, 2, 2, '#8a6448'); b.line(4, 8, 12, 8, '#6a4a34'); });
+  icon('cinderHeart', (b) => { b.sell(8, 9, 5.5, 5, '#2e2629'); b.sell(8, 9, 3.5, 3.2, '#e0602a'); b.sell(7.5, 8.5, 1.8, 1.6, '#ffe070'); b.set(8, 3, '#ff8a2a'); b.set(5, 4, '#ff8a2a'); });
+  // spells
+  icon('fireball', (b) => { b.ell(8, 8, 6, 6, '#ff6a20'); b.ell(8, 8, 4, 4, '#ffb040'); b.ell(7, 7, 2, 2, '#fff6c0'); });
+  icon('hardball', (b) => { b.sell(8, 8, 6, 6, '#8a7a6a', 1.3, 0.65); b.set(5, 5, '#c0b0a0'); b.line(6, 9, 10, 11, '#5a4a3a'); });
+  icon('frostLance', (b) => { b.line(3, 13, 12, 3, '#7ac8f0'); b.line(4, 13, 13, 3, '#e8faff'); b.line(3, 12, 12, 2, '#a0e0ff'); b.rect(11, 2, 3, 3, '#ffffff'); });
+  icon('sparkJolt', (b) => { b.line(10, 1, 5, 8, '#ffe060'); b.line(5, 8, 10, 8, '#ffe060'); b.line(10, 8, 5, 15, '#ffe060'); b.line(11, 1, 6, 8, '#fff8c0'); });
+  icon('mend', (b) => { b.rect(6, 2, 4, 12, '#6ae06a'); b.rect(2, 6, 12, 4, '#6ae06a'); b.rect(7, 3, 1, 10, '#d0ffd0'); b.rect(3, 7, 10, 1, '#d0ffd0'); });
+  // elements
+  icon('el_fire', (b) => { b.ell(8, 10, 5, 4.5, '#ff6a20'); b.line(8, 2, 5, 8, '#ff6a20'); b.line(8, 2, 11, 8, '#ff6a20'); b.ell(8, 10, 2.5, 2.5, '#ffe070'); });
+  icon('el_frost', (b) => { b.line(8, 1, 8, 15, '#a0e0ff'); b.line(1, 8, 15, 8, '#a0e0ff'); b.line(3, 3, 13, 13, '#e0f8ff'); b.line(13, 3, 3, 13, '#e0f8ff'); });
+  icon('el_stone', (b) => { b.sell(8, 9, 6, 5, '#8a7a6a', 1.3, 0.7); b.rect(4, 6, 8, 1, '#a89a8a'); });
+  icon('el_storm', (b) => { b.line(10, 1, 5, 8, '#ffe060'); b.line(5, 8, 10, 8, '#ffe060'); b.line(10, 8, 5, 15, '#ffe060'); });
+  icon('el_none', (b) => { b.ring(8, 8, 5, '#6a6470', 2); });
+  // weapons
+  for (const w of ['ironQuill', 'boneClub', 'fangSaber', 'cinderPike']) {
+    const src = weaponSprite(w); const b = new Buf(16, 16);
+    // draw diagonally
+    for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) { const i = (y * src.w + x) * 4; if (!src.d[i + 3]) continue; const t = y / src.h; const px = Math.round(2 + (1 - t) * 12 + (x - src.w / 2) * 0.7), py = Math.round(1 + t * 13 + (x - src.w / 2) * 0.7); b.set(px, py, [src.d[i], src.d[i + 1], src.d[i + 2], 255]); }
+    icons['w_' + w] = b.canvas().toDataURL(); iconBufs['w_' + w] = b;
+  }
+  // powers
+  icon('fangRush', (b) => { b.sell(8, 8, 6.5, 6.5, '#e0602a'); for (let k = 0; k < 3; k++) { b.line(3 + k * 3, 4, 7 + k * 3, 8, '#fff0a0'); b.line(7 + k * 3, 8, 3 + k * 3, 12, '#fff0a0'); } });
+  icon('locked', (b) => { b.sell(8, 8, 6.5, 6.5, '#2a2430'); b.rect(6, 6, 4, 6, '#4a4450'); b.rect(7, 4, 2, 3, '#4a4450'); b.set(8, 8, '#8a8490'); });
+  icon('chest', (b) => { b.blit(chest(false), -1, 0); });
+  icon('flask', (b) => { b.rect(6, 2, 4, 4, '#a8c8d8'); b.sell(8, 10, 5.5, 4.5, '#7a5ac8', 1.3, 0.7); b.rect(6, 1, 4, 1, '#6a4a2e'); b.set(6, 9, '#e0d0ff'); });
+  icon('paw', (b) => { b.sell(8, 10, 3.5, 3, '#e8dcc0'); for (const [x, y] of [[4, 6], [7, 4], [10, 4], [12, 7]]) b.sell(x, y, 1.6, 1.8, '#e8dcc0'); });
+  icon('candle', (b) => { b.rect(6, 6, 4, 9, '#f4ecd8'); b.rect(6, 6, 1, 9, '#fff'); b.rect(7, 3, 2, 3, '#ff9a30'); b.set(7, 2, '#ffe070'); });
+}
+
+// ---------------------------------------------------------------- BUILD
+export function buildSpriteAtlas() {
+  const atlas = new Atlas(1024);
+  const add = (n, b) => { atlas.add(n, b); };
+  const chars = {
+    quill: { skin: '#f0c8a0', hair: '#a04a2a', top: '#5a4632', sleeve: '#6a5440', trim: '#c8a040', legs: '#3e3a4a', boots: '#5a3a24', scarf: '#3a8a8a', satchel: '#8a6a3a', quill: true, cloak: '#3a6a6e' },
+    tallow: { skin: '#f4d8c0', hair: '#5a3040', top: '#7a6a8a', robe: '#6a5a7e', trim: '#c8a040', hat: 'candle', hatC: '#e8e0d0', longHair: true, boots: '#4a3a50' },
+    elder: { skin: '#e0b090', hair: '#c8c0b8', top: '#5a6a4a', robe: '#4e5c40', trim: '#a89a60', beard: '#e0dcd4', hat: 'hood', hatC: '#4e5c40', boots: '#3a2a20' },
+    smith: { skin: '#c88a68', hair: '#4a3020', top: '#6a4a3a', sleeve: '#c88a68', apron: '#4a3a32', legs: '#3a3238', boots: '#2a2020', beard: '#7a5232', hat: 'cap', hatC: '#5a4a40' },
+    villager: { skin: '#f0c8a0', hair: '#5a3a24', top: '#8a5a7a', robe: '#7a4a6a', trim: '#e8d0a0', longHair: true, boots: '#4a3020' },
+    villager2: { skin: '#d8a880', hair: '#e0b050', top: '#4a6a8a', legs: '#5a4a3a', boots: '#3a2a20', hat: 'cap', hatC: '#8a6a3a' },
+    bonewalker: { skeleton: true, skin: '#e8dcc0', hair: '#000', top: '#000', legs: '#d8ccb0', boots: '#b8ac90', rag: '#6a2a2a', helm: null },
+    bonecaptain: { skeleton: true, skin: '#e0d0b0', hair: '#000', top: '#000', legs: '#d0c4a8', boots: '#a89c80', rag: '#2a3a6a', helm: '#5a5468' },
+  };
+  for (const [name, o] of Object.entries(chars)) {
+    for (const dir of ['down', 'up', 'side']) {
+      for (let f = 0; f < 2; f++) add(`${name}_${dir}_idle${f}`, humanoid(o, dir, { act: 'idle', bob: f }));
+      for (let f = 0; f < 4; f++) add(`${name}_${dir}_walk${f}`, humanoid(o, dir, { act: 'walk', walk: f, bob: f % 2 }));
+      add(`${name}_${dir}_attack`, humanoid(o, dir, { act: 'attack' }));
+      add(`${name}_${dir}_cast`, humanoid(o, dir, { act: 'cast' }));
+      add(`${name}_${dir}_hurt`, humanoid(o, dir, { act: 'hurt' }));
+    }
+  }
+  const bone = { fur: '#d8d0c8', scarf: '#b03a3a', eye: '#e8b040' };
+  for (const dir of ['down', 'up', 'side']) {
+    for (let f = 0; f < 2; f++) add(`bone_${dir}_idle${f}`, wolf(bone, dir, { act: 'idle' }));
+    for (let f = 0; f < 4; f++) add(`bone_${dir}_walk${f}`, wolf(bone, dir, { act: 'walk', walk: f }));
+    add(`bone_${dir}_attack`, wolf(bone, dir, { act: 'attack' }));
+    add(`bone_${dir}_hurt`, wolf(bone, dir, { act: 'idle' }));
+    add(`bone_${dir}_cast`, wolf(bone, dir, { act: 'idle' }));
+  }
+  for (let f = 0; f < 2; f++) add(`rat_side_idle${f}`, rat({}));
+  for (let f = 0; f < 4; f++) add(`rat_side_walk${f}`, rat({ walk: f }));
+  add('rat_side_attack', rat({ act: 'attack' })); add('rat_side_hurt', rat({}));
+  for (let f = 0; f < 4; f++) add(`wisp_${f}`, wisp(f));
+  for (let f = 0; f < 2; f++) add(`cindermaw_side_idle${f}`, cindermaw({}));
+  for (let f = 0; f < 4; f++) add(`cindermaw_side_walk${f}`, cindermaw({ walk: f }));
+  add('cindermaw_side_pounce', cindermaw({ act: 'pounce' }));
+  add('cindermaw_side_breath', cindermaw({ act: 'breath' }));
+  add('cindermaw_side_hurt', cindermaw({}));
+  // props
+  const r = rng(77);
+  for (let v = 0; v < 3; v++) { add('tree_ash' + v, tree('ash', rng(10 + v))); add('tree_green' + v, tree('green', rng(20 + v))); }
+  add('tree_pine0', tree('pine', rng(31))); add('tree_pine1', tree('pine', rng(32))); add('tree_dead0', tree('dead', r));
+  add('bush0', bush(false)); add('bush1', bush(true));
+  add('tuft0', grassTuft(0)); add('tuft1', grassTuft(1)); add('flowers0', flowers(rng(5))); add('flowers1', flowers(rng(6)));
+  add('rock0', rock(false)); add('rock1', rock(true));
+  add('torch', torchPost()); add('lantern', lanternPost()); add('fence', fence()); add('sign', sign()); add('barrel', barrel()); add('crate', crate());
+  add('tent', tent()); add('bones', bones()); add('cage', cage(false)); add('cage_broken', cage(true)); add('chest', chest(false)); add('chest_open', chest(true));
+  add('campfire', campfire()); add('anvil', anvil()); add('forge', forgeHearth()); add('tome', tome()); add('brazier', brazier()); add('statue', statue()); add('shrine', shrine());
+  add('grave', grave()); add('well', well()); add('banner', banner());
+  for (const k of ['emberMoss', 'clay', 'ash', 'rime', 'herb', 'amber', 'water']) add('node_' + k, nodeSprite(k));
+  // fx
+  add('glow', glow()); add('shadow', shadowBlob()); add('ring', ringFx()); add('disc', discFx()); add('magic', magicCircle()); add('slash', slashFx());
+  add('spark', sparkFx()); add('ember', emberFx()); add('fireball', fireballFx()); add('rockball', rockFx()); add('frost', frostFx()); add('heal', healFx()); add('debris', debrisFx()); add('boneShard', boneShard()); add('bolt', boltFx());
+  for (const w of ['ironQuill', 'boneClub', 'fangSaber', 'cinderPike']) add('wpn_' + w, weaponSprite(w));
+  buildIcons();
+  for (const [k, b] of Object.entries(iconBufs)) add('icon_' + k, b);
+  Object.assign(frames, atlas.frames);
+  spriteAtlas = atlas;
+  // portraits (head crops) for HUD
+  for (const n of ['quill', 'tallow', 'bone']) {
+    const f = frames[`${n}_down_idle0`];
+    const c = document.createElement('canvas'); c.width = 16; c.height = 16;
+    const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false;
+    cx.drawImage(atlas.canvas, f.x + (f.w - 16) / 2, f.y + (n === 'bone' ? 6 : n === 'tallow' ? 3 : 4), 16, 16, 0, 0, 16, 16);
+    icons['portrait_' + n] = c.toDataURL();
+  }
+  return atlas;
+}
