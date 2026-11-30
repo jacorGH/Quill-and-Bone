@@ -22,12 +22,31 @@ export class Input {
       el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     });
     this.gpPrev = {};
-    // two-finger drag (anywhere, even over menus) toggles the ring menu
+    // Two-finger drag toggles the ring menu. It must be deliberate: both fingers land
+    // within 150 ms of each other, then both drag the same way (28px+) within 0.5 s.
+    // A thumb that is already steering the joystick never counts.
     this.touches = new Map();
-    const tdown = (e) => { if (e.pointerType !== 'touch') return; this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
-      if (this.touches.size === 2) { this.twoFingerActive = true; this.twoFired = false; for (const id of this.touches.keys()) { if (id === this.stick.id) this.stickEnd(); if (id === this.tapAttackId) { this.release('attack'); this.tapAttackId = null; } } } };
-    const tmove = (e) => { const t = this.touches.get(e.pointerId); if (!t) return; t.x = e.clientX; t.y = e.clientY;
-      if (this.twoFingerActive && !this.twoFired && this.touches.size >= 2) { let m = 0; for (const p of this.touches.values()) m += Math.hypot(p.x - p.sx, p.y - p.sy); if (m / this.touches.size > 34) { this.twoFired = true; this.onTwoFinger?.(); } } };
+    const now = () => performance.now();
+    const tdown = (e) => {
+      if (e.pointerType !== 'touch') return;
+      this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: now() });
+      if (this.touches.size === 2) {
+        const [a, b] = [...this.touches.values()];
+        const together = Math.abs(a.t - b.t) < 150 && Math.hypot(a.x - a.sx, a.y - a.sy) < 14;
+        if (together) {
+          this.twoFingerActive = true; this.twoFired = false; this.twoStart = now();
+          for (const id of this.touches.keys()) { if (id === this.stick.id) this.stickEnd(); if (id === this.tapAttackId) { this.release('attack'); this.tapAttackId = null; } }
+        }
+      } else if (this.touches.size > 2) this.twoFingerActive = false;
+    };
+    const tmove = (e) => {
+      const t = this.touches.get(e.pointerId); if (!t) return; t.x = e.clientX; t.y = e.clientY;
+      if (!this.twoFingerActive || this.twoFired || this.touches.size !== 2) return;
+      if (now() - this.twoStart > 500) { this.twoFingerActive = false; return; }
+      const [a, b] = [...this.touches.values()];
+      const ax = a.x - a.sx, ay = a.y - a.sy, bx = b.x - b.sx, by = b.y - b.sy, la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+      if (la > 28 && lb > 28 && (ax * bx + ay * by) / (la * lb) > 0.7) { this.twoFired = true; this.onTwoFinger?.(); }
+    };
     const tup = (e) => { this.touches.delete(e.pointerId); if (this.touches.size === 0) setTimeout(() => { if (this.touches.size === 0) this.twoFingerActive = false; }, 60); };
     window.addEventListener('pointerdown', tdown, true); window.addEventListener('pointermove', tmove, true);
     window.addEventListener('pointerup', tup, true); window.addEventListener('pointercancel', tup, true);

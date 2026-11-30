@@ -42,7 +42,7 @@ The people, places and spirits are an original fictional culture inspired by Ind
 | **Dash**: passes through foes; dodge just as a hit lands for a **PERFECT** dodge (slow-mo, full gauge, +Spirit); press Strike during or right after a dash for a **Dash Strike** | K / Shift | B |
 | Flask: cast quick formula | L / Q | X |
 | ⚡ Readied beast power (costs Spirit) | F / I | Y |
-| ◈ Ring menu, or a **two-finger drag** anywhere | E / Tab | Start |
+| ◈ Ring menu, or a **two-finger drag** (both fingers down together, swipe the same way) | E / Tab | Start |
 
 **Ring menu (Secret of Evermore style).** The ring spins around Quill and the selected item sits at the top. Spin it with ◀ ▶ or a sideways swipe, and switch rings with ▲ ▼ or an up/down swipe. Tap the top item to use it. Tap outside the ring or press ✕ to close it. The rings are Weapons, Alchemy, Powers, Pouch and Options. Options → ⏸ switches the ring between **Pause** (default, like Mana and Evermore) and **Live**.
 
