@@ -741,6 +741,10 @@ function canoe() {
 }
 function woodpile() { const b = new Buf(24, 14); for (let row = 0; row < 3; row++) for (let i = 0; i < 4 - row; i++) { const x = 4 + i * 5 + row * 2.5, y = 10 - row * 4; b.sell(x, y, 2.6, 2.4, '#8a6a48', 1.2, 0.8); b.set(Math.round(x), Math.round(y), '#c4a070'); } return b.outline(OUT); }
 function pots() { const b = new Buf(20, 14); b.sell(6, 8, 5, 5.5, '#b0683e', 1.2, 0.72); b.rect(4, 2, 4, 2, '#9a5a34'); b.rect(2, 7, 8, 1, '#2a1e1a'); b.sell(15, 10, 4, 3.8, '#c07848', 1.2, 0.72); b.rect(12, 9, 6, 1, '#f0e8d8'); return b.outline(OUT); }
+function pot1() { const b = new Buf(12, 14); b.sell(6, 8, 5, 5.5, '#b0683e', 1.22, 0.7); b.rect(3, 1, 6, 2, '#9a5a34'); b.rect(4, 3, 4, 1, '#6a3a20'); b.rect(1, 7, 10, 1, '#2a1e1a'); for (let x = 2; x < 11; x += 3) b.set(x, 9, '#f0e8d8'); b.set(3, 5, '#e09a68'); return b.outline(OUT); }
+function tallGrass() { const b = new Buf(16, 16), r = rng(91); for (let k = 0; k < 11; k++) { const x0 = 1 + k * 1.35, h = 8 + Math.floor(r() * 7), lean = (r() - 0.5) * 4; for (let y = 0; y < h; y++) { const x = Math.round(x0 + lean * (y / h) ** 2); b.set(x, 15 - y, y > h - 3 ? '#c8d878' : k % 3 === 0 ? '#4e7a2e' : k % 3 === 1 ? '#6a9a3a' : '#86ac46'); } } return b.outline(OUT); }
+function potShard() { const b = new Buf(5, 4); b.rect(0, 1, 4, 2, '#b0683e'); b.set(4, 2, '#9a5a34'); b.set(1, 0, '#c07848'); return b.outline(OUT); }
+function grassBlade() { const b = new Buf(3, 6); for (let y = 0; y < 6; y++) b.set(1 + (y > 3 ? 1 : 0), y, y < 2 ? '#c8d878' : '#6a9a3a'); return b; }
 function basket() { const b = new Buf(14, 11); b.sell(7, 6, 6, 4.5, '#b89a5a', 1.15, 0.75); for (let x = 2; x < 13; x += 2) b.rect(x, 3, 1, 7, '#8a6a3a'); b.rect(1, 3, 12, 1, '#7a5a30'); b.sell(7, 3, 4, 1, '#e05a2a'); return b.outline(OUT); }
 function stakeFence() { const b = new Buf(18, 18); for (let i = 0; i < 5; i++) { const x = 1 + i * 3.5, h = 14 + (i % 2) * 2; b.rect(x, 18 - h, 3, h, i % 2 ? '#6e5038' : '#7a5a40'); b.set(x + 1, 17 - h, '#7a5a40'); } b.rect(0, 9, 18, 1, '#c4a070'); return b.outline(OUT); }
 function hollowHut() {
@@ -886,6 +890,8 @@ function buildIcons() {
   }
   // powers
   icon('fangRush', (b) => { b.sell(8, 8, 6.5, 6.5, '#e0602a'); for (let k = 0; k < 3; k++) { b.line(3 + k * 3, 4, 7 + k * 3, 8, '#fff0a0'); b.line(7 + k * 3, 8, 3 + k * 3, 12, '#fff0a0'); } });
+  icon('heartRoot', (b) => { b.sell(8, 7, 4.5, 4, '#d84a5a', 1.25, 0.65); b.sell(5.5, 5.5, 2.5, 2.5, '#e86a78'); b.sell(10.5, 5.5, 2.5, 2.5, '#e86a78'); for (let i = 0; i < 4; i++) { b.set(7 - i, 11 + i, '#8a6a3a'); b.set(9 + i * 0.6, 11 + i, '#8a6a3a'); } b.set(8, 2, '#5d9a3a'); b.set(9, 1, '#5d9a3a'); b.set(5, 5, '#ffd8dc'); });
+  icon('berry', (b) => { for (const [x, y] of [[6, 9], [10, 9], [8, 12], [8, 7]]) { b.sell(x, y, 2.6, 2.6, '#8a3ab0', 1.3, 0.6); b.set(x - 1, y - 1, '#e8c8ff'); } b.line(8, 5, 8, 2, '#4e7a2e'); b.sell(10, 3, 2.5, 1.2, '#6a9a3a'); });
   icon('feather', (b) => { for (let i = 0; i < 12; i++) { const w = Math.round(Math.sin((i / 12) * Math.PI) * 3); for (let k = -w; k <= w; k++) b.set(3 + i + k * 0.3, 13 - i + k, i % 3 === 0 ? '#4e3220' : (k + i) % 4 === 0 ? '#ecdcb8' : '#7a5232'); } b.line(2, 14, 14, 2, '#ecdcb8'); });
   icon('shell', (b) => { b.sell(8, 9, 6.5, 5, '#7a7470', 1.25, 0.7); b.ring(6, 8, 2, '#5e5854', 1); b.ring(10, 9, 2, '#5e5854', 1); b.set(7, 5, '#5d7a45'); });
   icon('stormPlume', (b) => { for (let i = 0; i < 12; i++) { const w = Math.round(Math.sin((i / 12) * Math.PI) * 3); for (let k = -w; k <= w; k++) b.set(3 + i + k * 0.3, 13 - i + k, k === 0 ? '#ffffff' : '#78c0f8'); } b.set(12, 3, '#ffffff'); b.set(4, 6, '#e8fbff'); b.set(11, 10, '#e8fbff'); });
@@ -958,7 +964,7 @@ export function buildSpriteAtlas() {
   for (let f = 0; f < 2; f++) add(`stormEagle_side_idle${f}`, stormEagle({ f: f * 2 + 1 }));
   add('stormEagle_side_dive', stormEagle({ act: 'dive' })); add('stormEagle_side_perch', stormEagle({ act: 'perch' })); add('stormEagle_side_hurt', stormEagle({ act: 'perch' })); add('stormEagle_side_attack', stormEagle({ f: 0 }));
   add('watchtower', watchtower()); add('horns', horns()); add('featherShot', featherShot()); add('stall', stall());
-  add('lodgePoles', lodgePoles()); add('spiritPole', spiritPole()); add('dryingRack', dryingRack()); add('canoe', canoe()); add('woodpile', woodpile()); add('pots', pots()); add('basket', basket());
+  add('lodgePoles', lodgePoles()); add('spiritPole', spiritPole()); add('dryingRack', dryingRack()); add('canoe', canoe()); add('woodpile', woodpile()); add('pots', pots()); add('basket', basket()); add('pot1', pot1()); add('tallgrass', tallGrass()); add('potShard', potShard()); add('grassBlade', grassBlade());
   add('stakes', stakeFence()); add('hut', hollowHut()); add('boulder', boulder()); add('bench', bench()); add('arrow', quillArrow());
   for (let f = 0; f < 2; f++) add(`cindermaw_side_idle${f}`, cindermaw({}));
   for (let f = 0; f < 4; f++) add(`cindermaw_side_walk${f}`, cindermaw({ walk: f }));

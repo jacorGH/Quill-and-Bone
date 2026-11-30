@@ -8,6 +8,8 @@ export const ELEMENTS = {
 };
 
 export const ITEMS = {
+  berry: { name: 'Snow Berries', kind: 'special', desc: 'Sweet and sharp. Heals the whole party a little.' },
+  heartRoot: { name: 'Heart Root', kind: 'special', desc: 'A red root that beats like a drum. Raises Quill’s max HP by 5.' },
   // medicine-pouch ingredients (alchemy)
   ash: { name: 'Ash', kind: 'ingredient', desc: 'Fine grey ash. It remembers the fire.' },
   emberMoss: { name: 'Ember Moss', kind: 'ingredient', desc: 'Moss that smoulders without burning.' },

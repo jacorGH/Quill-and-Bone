@@ -5,6 +5,8 @@ const TRACKS = {
   wild: { bpm: 92, root: 45, prog: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-5, -2, 2]], arp: [0, 2, 1, 2, 0, 2, 1, 3], lead: false, drums: false, wave: 'triangle' },
   ruins: { bpm: 70, root: 48, prog: [[0, 3, 7], [-4, 0, 3], [5, 8, 12], [-5, -1, 2]], arp: [0, -1, 1, -1, 2, -1, 1, -1], lead: false, drums: false, wave: 'sine' },
   boss: { bpm: 148, root: 40, prog: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-1, 3, 6]], arp: [0, 1, 2, 1, 0, 1, 2, 3], lead: false, drums: true, wave: 'sawtooth' },
+  // skirmish: driving war-drums in D dorian, faster than the wilds, lighter than a spirit-beast fight
+  battle: { bpm: 132, root: 50, prog: [[0, 3, 7], [-2, 2, 5], [-4, 0, 3], [-2, 2, 5], [0, 3, 7], [5, 9, 12], [3, 7, 10], [-2, 2, 7]], arp: [0, 2, 1, 2, 3, 2, 1, 2], lead: true, drums: false, tribal: true, wave: 'square' },
   victory: { bpm: 100, root: 55, prog: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], arp: [0, 1, 2, 3, 2, 1, 2, 3], lead: true, drums: false, wave: 'triangle' },
 };
 
@@ -27,7 +29,12 @@ export class Sound {
   }
   setMusic(on) { this.musicOn = on; if (this.musG) this.musG.gain.value = on ? 0.22 : 0; }
   setSfx(on) { this.sfxOn = on; }
-  play(track) { if (this.track === track) return; this.track = track; this.step = 0; }
+  play(track) {
+    if (this.track === track) return;
+    const from = this.track; this.track = track; this.step = 0;
+    // short dip-and-swell so tracks cross instead of cutting
+    if (this.ctx && this.musicOn && from) { const g = this.musG.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(0.04, t); g.linearRampToValueAtTime(0.22, t + (track === 'battle' ? 0.35 : 1.2)); }
+  }
   osc(type, f0, f1, t0, dur, vol, dest, attack = 0.005) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t0); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
@@ -89,8 +96,16 @@ export class Sound {
           this.osc('sine', NOTE(tr.root + ch[0] - 12), NOTE(tr.root + ch[0] - 12), t, spb * 8, 0.12, dest, 0.05);
         }
         const ai = tr.arp[beat];
-        if (ai >= 0) { const n = ch[ai % 3] + (ai >= 3 ? 12 : 0) + 24; this.osc(tr.wave, NOTE(tr.root + n), NOTE(tr.root + n), t, spb * 1.8, tr.drums ? 0.03 : 0.06, this.delay); this.osc(tr.wave, NOTE(tr.root + n), NOTE(tr.root + n), t, spb * 1.6, tr.drums ? 0.03 : 0.05, dest); }
+        if (ai >= 0) { const n = ch[ai % 3] + (ai >= 3 ? 12 : 0) + 24; this.osc(tr.wave, NOTE(tr.root + n), NOTE(tr.root + n), t, spb * 1.8, (tr.drums || tr.tribal) ? 0.025 : 0.06, this.delay); this.osc(tr.wave, NOTE(tr.root + n), NOTE(tr.root + n), t, spb * 1.6, (tr.drums || tr.tribal) ? 0.025 : 0.05, dest); }
         if (tr.lead && beat % 4 === 2 && (s / 8) % 2 < 1) { const n = ch[(s >> 3) % 3] + 31; this.osc('sine', NOTE(tr.root + n), NOTE(tr.root + n), t, spb * 3, 0.04, this.delay, 0.06); }
+        if (tr.tribal) {
+          const bb = s % 16;
+          if ([0, 3, 6, 8, 11, 14].includes(bb)) this.osc('sine', bb % 8 === 0 ? 150 : 210, 60, t, 0.22, bb % 8 === 0 ? 0.55 : 0.32, dest); // toms
+          if (bb === 4 || bb === 12) this.noise(t, 0.1, 0.22, 'bandpass', 900, 600, 1.4, dest); // hide-drum slap
+          this.noise(t + spb * 0.5, 0.04, 0.05, 'highpass', 6000, 6000, 1, dest); // rattle on the offbeat
+          if (beat % 2 === 0) this.osc('triangle', NOTE(tr.root + ch[0] - 12), NOTE(tr.root + ch[0] - 12), t, spb * 0.9, 0.09, dest);
+          if (s % 32 === 28) this.osc('sine', NOTE(tr.root + 31), NOTE(tr.root + 34), t, spb * 3.5, 0.05, this.delay, 0.02); // flute call
+        }
         if (tr.drums) {
           if (beat % 4 === 0) { this.osc('sine', 120, 40, t, 0.18, 0.5, dest); }
           if (beat % 4 === 2) this.noise(t, 0.12, 0.25, 'highpass', 1500, 1500, 0.7, dest);

@@ -4,7 +4,7 @@
 
 **Art direction:** see [ART_DIRECTION.md](ART_DIRECTION.md). The key art is the reference for all design.
 
-An HD-2D (Octopath-style) action RPG for mobile web, set in a tribal frontier world. This is the **tech demo / vertical slice**: it plays like Secret of Evermore / Secret of Mana. You get porcupine-quill arrows, a bow carved from a great ox-spirit's bone, alchemy, weapons carved from what the hunt gives, animal and NPC companions, and powers taken from spirit-beasts (Mega Man style).
+An HD-2D (Octopath-style) action RPG for mobile web, set in a tribal frontier world. Version **0.4** turns the slice into the start of the full game: a world of linked regions, battle music, combos, loot and secrets, champion foes, ambushes, a minimap and quest tracking. It plays like Secret of Evermore / Secret of Mana. You get porcupine-quill arrows, a bow carved from a great ox-spirit's bone, alchemy, weapons carved from what the hunt gives, animal and NPC companions, and powers taken from spirit-beasts (Mega Man style).
 
 It has no dependencies and no build step. It's plain ES modules with a custom WebGL2 renderer, and all art and audio are generated in code when the game boots.
 
@@ -13,7 +13,20 @@ It has no dependencies and no build step. It's plain ES modules with a custom We
 
 The people, places and spirits are an original fictional culture inspired by Indigenous North American settings, not any specific nation. I deliberately left out sacred regalia such as feather headdresses.
 
-## Play the slice
+## The map (v0.4)
+The world is now five linked regions. Walk off a marked road edge (gold dots on the minimap) and the screen fades into the next region; your party follows.
+
+```
+                Cliff Houses / Cinder Hollow          Storm Aerie
+                         │                                 │
+                    The Ashwood                     The Sky Terraces
+                         │                                 │
+                   Ember Creek ─────── east road ───── Hornhill
+```
+
+Each region has its own fire to rest at. Plants you've gathered stay gathered until you rest, and foes return whenever you re-enter a region (beaten spirit-beasts stay beaten).
+
+## Play through
 1. **Ember Creek.** Talk to Grandmother Juniper at the council fire. Willow, a healer, joins you at the spirit pole.
 2. **The Ashwood.** **Quillbacks** (porcupines) shoot quills at you and drop **Quills**, your arrows. Fallen logs hold shed quills you can gather.
 3. **Hollow camp (west).** Defeat the **Hollow Warden** for the bone key and free **Bone**, your wolf-dog. A painted hide there teaches **Hardball**.
@@ -32,11 +45,18 @@ The people, places and spirits are an original fictional culture inspired by Ind
 11. **Storm Aerie.** **The Storm Eagle** swoops, calls down lightning and fires feather volleys. After each swoop she has to land, and that's your melee window. She gives you **Storm Call** (lightning on every nearby foe), and her plume lets Flint carve the **Storm Bow**, which shoots three quills at once.
 12. The slice ends when you have all four powers and have opened the alcove chest.
 
+## New in v0.4
+- **Battle music:** a war-drum skirmish theme kicks in when foes start hunting you and fades back to the area theme a few seconds after the fight. Spirit-beasts keep their own theme, and a victory theme plays after each one.
+- **Combos & juice:** tap Strike again as a swing ends to chain a **3-hit combo**. Hits 2 and 3 keep half your gauge, and the third is a heavy **finisher** (×1.45 damage, big knockback, hit-stop, camera punch). A **HITS counter** tracks your chain; every 10 hits refills some Spirit. Phones that support it vibrate on finishers and when you're struck (Ring → Options → ≈).
+- **Loot & secrets:** smash **pots** and cut **tall grass** (melee, arrows, Quill Burst and Thunder Stomp all work) for quills, ingredients and **Snow Berries**, which heal the party. **Bone** sniffs out **10 buried caches**: when he's in your party, he runs to the spot and digs. Rare **Heart Roots** add +5 max HP for good.
+- **Champions & ambushes:** about 1 in 8 foes is a gold-ringed **Champion** (bigger, ×2.6 HP, ×1.4 damage, double spoils, 3× XP, and a 50% Heart Root chance). Two clearings are **ambush grounds** (Ash Clearing in the Ashwood, Windy Shelf on the Sky Terraces). Stakes ring the clearing, waves pour in, and clearing them pays out once per save.
+- **Minimap & quests:** a round minimap (top right) shows the party, foes, champions, camps, exits and a ◆ objective marker. Tap it for the full region map. The **objective tracker** under it always says what to do next and which road leads there, and a chevron by Quill points the way when things are calm. The Ring has a new **Quests** ring: the main quest, the Great Quillback, Tamarack's feathers, Buried Caches (x/10), Ambush Grounds (x/2) and a Hunter's Tally (kills, champions, best combo).
+
 ## Controls
 | Touch | Keyboard | Gamepad |
 |---|---|---|
 | Left thumb anywhere: floating joystick | WASD / arrows | Left stick / D-pad |
-| **Strike / Shoot**, also Talk, Gather, Open, Rest... | Space / J | A |
+| **Strike / Shoot**, also Talk, Gather, Open, Rest... Tap again as a swing ends for a 3-hit combo | Space / J | A |
 | **Tap anything near you** (plants, chests, people, the fire) to use it | — | — |
 | Hold Strike when the gauge is full: spin attack, or a piercing shot with the bow | hold Space | hold A |
 | **Dash**: passes through foes; dodge just as a hit lands for a **PERFECT** dodge (slow-mo, full gauge, +Spirit); press Strike during or right after a dash for a **Dash Strike** | K / Shift | B |
@@ -44,7 +64,7 @@ The people, places and spirits are an original fictional culture inspired by Ind
 | ⚡ Readied beast power (costs Spirit) | F / I | Y |
 | ◈ Ring menu, or a **two-finger drag** (both fingers down together, swipe the same way) | E / Tab | Start |
 
-**Ring menu (Secret of Evermore style).** The ring spins around Quill and the selected item sits at the top. Spin it with ◀ ▶ or a sideways swipe, and switch rings with ▲ ▼ or an up/down swipe. Tap the top item to use it. Tap outside the ring or press ✕ to close it. The rings are Weapons, Alchemy, Powers, Pouch and Options. Options → ⏸ switches the ring between **Pause** (default, like Mana and Evermore) and **Live**.
+**Ring menu (Secret of Evermore style).** The ring spins around Quill and the selected item sits at the top. Spin it with ◀ ▶ or a sideways swipe, and switch rings with ▲ ▼ or an up/down swipe. Tap the top item to use it. Tap outside the ring or press ✕ to close it. The rings are Weapons, Alchemy, Powers, Pouch, Quests and Options. Options → ⏸ switches the ring between **Pause** (default, like Mana and Evermore) and **Live**.
 
 **Context-sensitive use.** When foes are close, signs, plants, people and fires stop responding, so the button and taps attack instead. Empty plants and finished signs never respond. Resting always asks first, and you can't rest with foes nearby.
 
@@ -77,7 +97,8 @@ index.html, css/style.css
 js/main.js      boot + loop + title
 js/game.js      state, combat, alchemy, crafting, story, save/load, camera, lights
 js/renderer.js  HD-2D WebGL2 renderer + sprite batches
-js/world.js     map generation, diorama mesh, collision, decor, spawns
+js/world.js     region builder toolkit, diorama mesh, collision, decor
+js/regions.js   the five regions (layout, exits, camps, caches, ambushes) + region graph
 js/entities.js  Hero, Companion, NPC, Enemy, Boss, Projectile, Pickup
 js/art.js       procedural pixel art (tiles, lodges, sprites, icons)  ← swap in real sprite sheets later
 js/fx.js        particles, telegraphs, transient lights
@@ -106,7 +127,8 @@ Because there are no network dependencies, the build runs fully offline. Before 
 
 ## Next steps (suggested)
 - Swap the procedural art in `art.js` for hand-drawn sprite sheets. Frame names are stable: `name_dir_anim#`.
-- Party switching (control Bone or Tallow), plus companion behavior settings in the Ring.
+- More regions on the same toolkit: copy a region in `js/regions.js`, give it an `exit()` on each side, and link it in `LINKS`.
+- Party switching (control Bone or Willow), plus companion behavior settings in the Ring.
 - More powers (Brave Fencer "assimilate" from stunned elites) and power-gated areas.
 - Data-driven maps exported from your pipeline tools in place of `World.generate()`.
 

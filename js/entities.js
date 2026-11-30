@@ -149,11 +149,16 @@ export class Hero extends Ent {
     if (w.ranged) return this.shoot(false);
     this.aimAssist(w.range + 1.6);
     this.act = 'attack'; this.actT = 0; this.hitSet.clear();
-    this.swingPower = 0.2 + 0.8 * this.gauge * this.gauge;
-    this.swingFull = this.gauge >= 0.999;
-    this.gauge = 0; this.anim = 'attack';
-    this.g.sound.sfx(w.type === 'blunt' ? 'heavy' : 'swing');
+    // 3-hit chain: tap again as a swing ends. Hits 2-3 keep half the gauge; hit 3 is a heavy finisher.
+    const chain = this.g.time - (this.lastSwingEnd ?? -9) < 0.45 && (this.comboIdx ?? 2) < 2;
+    this.comboIdx = chain ? this.comboIdx + 1 : 0; this.comboQ = false;
+    const base = 0.2 + 0.8 * this.gauge * this.gauge;
+    if (this.comboIdx === 0) { this.swingPower = base; this.swingFull = this.gauge >= 0.999; this.gauge = 0; }
+    else { this.swingPower = Math.max(base, 0.75) * (this.comboIdx === 2 ? 1.45 : 1); this.swingFull = this.comboIdx === 2 || this.gauge >= 0.999; this.gauge *= 0.5; }
+    this.anim = 'attack';
+    this.g.sound.sfx(w.type === 'blunt' || this.comboIdx === 2 ? 'heavy' : 'swing', this.comboIdx === 2 ? 1.2 : 1);
     this.g.fx.slash(this, w, this.weaponElem, false);
+    if (this.comboIdx === 2) { this.g.fx.slash(this, w, this.weaponElem, false); for (let k = 0; k < 6; k++) this.g.fx.dust(this.x + this.fx * 0.8, this.y, this.z + this.fz * 0.8); }
   }
   // bow: loose a porcupine quill (charged = piercing power shot)
   shoot(charged) {
@@ -196,11 +201,16 @@ export class Hero extends Ent {
     const g = this.g, w = this.weapon;
     switch (this.act) {
       case 'attack': {
-        const dur = 0.3 / w.speed;
+        const fin = this.comboIdx === 2, dur = (fin ? 0.36 : 0.3) / w.speed;
         this.anim = 'attack';
-        if (this.actT < dur * 0.6) this.move(this.fx * 1.6 * dt, this.fz * 1.6 * dt);
-        if (this.actT > dur * 0.25 && this.actT < dur * 0.7) g.meleeHit(this, w.range, w.arc, this.swingPower, w.type, this.weaponElem, this.hitSet, this.swingFull);
-        if (this.actT >= dur) { this.act = g.input.btn.attack.down ? 'charge' : null; this.charge = 0; }
+        if (this.actT < dur * 0.6) this.move(this.fx * (fin ? 3.2 : 1.6) * dt, this.fz * (fin ? 3.2 : 1.6) * dt);
+        if (this.actT > dur * 0.25 && this.actT < dur * 0.7) g.meleeHit(this, w.range * (fin ? 1.15 : 1), w.arc * (fin ? 1.2 : 1), this.swingPower, w.type, this.weaponElem, this.hitSet, this.swingFull);
+        if (g.input.btn.attack.pressed && this.actT > dur * 0.3) { g.input.btn.attack.pressed = false; this.comboQ = true; }
+        if (this.actT >= dur) {
+          this.lastSwingEnd = g.time; this.charge = 0;
+          if (this.comboQ && this.comboIdx < 2) { this.act = null; this.startAttack(); }
+          else { this.comboQ = false; this.act = g.input.btn.attack.down && !fin ? 'charge' : null; }
+        }
         break;
       }
       case 'shoot': {
@@ -326,6 +336,18 @@ export class Companion extends Ent {
         return;
       }
     }
+    if (this.sniff) {
+      const c = this.sniff;
+      if (c.found || g.inCombat || this.dist(P) > 12) this.sniff = null;
+      else {
+        const d = Math.hypot(c.x - this.x, c.z - this.z);
+        if (d > 0.5) { this.goTo(c.x, c.z, dt, 1.2); if (Math.random() < dt * 1.5) g.fx.dust(this.x, this.y, this.z); return; }
+        this.anim = 'idle'; this.sniffT = (this.sniffT || 0) + dt;
+        if (Math.random() < dt * 10) g.fx.dust(this.x + this.fx * 0.3, this.y, this.z + this.fz * 0.3);
+        if (this.sniffT > 1.1) { this.sniffT = 0; this.sniff = null; g.digCache(c); }
+        return;
+      }
+    }
     if (!this.target || this.target.dead || this.dist(this.target) > 10 || P.dist(this.target) > 9 || (this.kind === 'bone' && this.target.lift > 1.1)) this.target = g.nearestEnemy(P.x, P.z, 7, this, this.kind === 'bone');
     if (this.target && dP < 10) {
       const t = this.target, d = this.dist(t);
@@ -395,7 +417,7 @@ export class Enemy extends Ent {
     this.home = { x, z }; this.state = 'idle'; this.stT = rand(0, 2); this.cd = rand(0.5, 1.5); this.fly = !!d.fly; this.hpShow = 0;
     this.face(0, 1);
   }
-  get dmg() { return this.def.dmg * (1 + (this.g.state.level - 1) * (this.def.boss ? 0.04 : 0.1)); }
+  get dmg() { return this.def.dmg * (this.dmgMul || 1) * (1 + (this.g.state.level - 1) * (this.def.boss ? 0.04 : 0.1)); }
   update(dt) {
     const g = this.g;
     this.tickStatus(dt); if (this.dead) return;
@@ -522,6 +544,12 @@ export class Enemy extends Ent {
     const em = this.def.emissive ? (this.def.boss ? 1.0 : 1.3) : 0;
     const sc = this.scale * (this.deathT ? Math.max(0.01, 1 - this.deathT * 1.6) : 1), rot = this.rot || 0;
     R.cut.push(fr, this.x, this.y + this.lift + (rot ? (fr.h / 13) * sc * 0.5 : 0), this.z, { flip: this.flip, flash: this.flash, col: this.tint(), s: sc, em, rot, ay: rot ? 0.5 : 0 });
+    if (this.elite && !this.dead) {
+      const t = this.g.time;
+      R.add.push(frames.ring, this.x, this.y + 0.04, this.z, { flat: 1, ay: 0.5, ax: 0.5, s: 0.7 * sc + 0.06 * Math.sin(t * 6), em: 1, col: [1, 0.78, 0.25, 0.75] });
+      R.add.push(frames.glow, this.x, this.y + this.lift + 0.6 * sc, this.z + 0.05, { ay: 0.5, s: 1.3 * sc, col: [1, 0.8, 0.3, 0.22 + 0.08 * Math.sin(t * 5)], em: 1 });
+      if (Math.random() < 0.12) this.g.fx.add({ x: this.x + rand(-0.5, 0.5) * sc, y: this.y + rand(0.1, 1) * sc, z: this.z + 0.1, vy: rand(0.6, 1.2), life: 0.7, frame: 'spark', s: 0.35, col: [1, 0.85, 0.35, 1] });
+    }
     if (this.def.emissive && !this.def.boss) R.add.push(frames.glow, this.x, this.y + this.lift + 0.75, this.z, { ay: 0.5, s: 0.9, col: [1, 0.45, 0.15, 0.5], em: 1 });
     if (this.type === 'stormEagle') R.add.push(frames.glow, this.x, this.y + this.lift + 2.2, this.z - 0.1, { ay: 0.5, s: 2.4, col: [0.4, 0.75, 1, 0.16], em: 1 });
     if (this.type === 'cindermaw') R.add.push(frames.glow, this.x + (this.flip ? -1.5 : 1.5), this.y + 1.6, this.z + 0.1, { ay: 0.5, s: 0.9, col: [1, 0.5, 0.15, 0.35], em: 1 });

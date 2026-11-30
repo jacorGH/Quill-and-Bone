@@ -47,6 +47,13 @@ Dark panels with thin gold borders, serif type, red accents for warnings, blue f
 - The Storm Eagle: a glowing blue spirit-eagle with spiral markings, from the key art.
 - Sunset sky gradient behind the diorama wherever no geometry is drawn.
 
+## Implemented in v0.4
+- Breakable clay pots (red-brown with a white-band glaze) and tall grass with sun-bleached tips.
+- Champion foes wear a gold ground ring and a soft gold aura; their names show in gold.
+- Ambush barriers are sharpened stake fences tinted ember-red; the ones in front of Quill turn see-through.
+- Minimap colors follow the palette: moss green, ash grey, creek blue, warm tan paths, plum-black walls.
+- New icons: Heart Root (red, root-tailed) and Snow Berries (violet cluster).
+
 ## Next up from the key art
 - Snowy peaks and distant mountain layers as parallax backdrops.
 - Hand-drawn sprite sheets in this style to replace the procedural placeholders.

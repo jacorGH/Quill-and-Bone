@@ -1,6 +1,7 @@
 // Game: state, systems (combat, bow, alchemy, crafting, beast powers, story), camera, lighting, save/load.
 import { buildTileAtlas, buildSpriteAtlas, frames } from './art.js';
-import { World, W, H } from './world.js';
+import { World } from './world.js';
+import { REGIONS, nextHop } from './regions.js';
 import { Renderer } from './renderer.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
@@ -10,10 +11,10 @@ import { Hero, Companion, NPC, Enemy, QuillKing, Thunderhide, Cindermaw, StormEa
 import { ITEMS, FORMULAS, WEAPONS, IMBUES, POWERS, ELEMENTS, TRADES } from './data.js';
 import { clamp, rand, lerp } from './math.js';
 
-const SAVE_KEY = 'qab_save_v2', SET_KEY = 'qab_settings_v1';
-const CAMPS = { village: { x: 18.5, z: 54.4 }, ruins: { x: 15.5, z: 17.2 }, hornhill: { x: 49.5, z: 54.4 }, terrace: { x: 39.5, z: 26.6 } };
+const SAVE_KEY = 'qab_save_v3', SET_KEY = 'qab_settings_v1';
+const CAMPS = { village: ['village', 25.5, 24.4], ashwood: ['ashwood', 40.5, 60.2], cliffs: ['cliffs', 22, 44.2], hornhill: ['hornhill', 30.5, 30.4], terraces: ['terraces', 10, 27.8] };
+const TOTAL_CACHES = 10;
 const BOSSES = { quillking: QuillKing, thunderhide: Thunderhide, cindermaw: Cindermaw, stormEagle: StormEagle };
-const campFor = (x, z) => Object.entries(CAMPS).sort((a, b) => Math.hypot(a[1].x - x, a[1].z - z) - Math.hypot(b[1].x - x, b[1].z - z))[0][0];
 
 export class Game {
   constructor() {
@@ -31,14 +32,14 @@ export class Game {
     this.settings = Object.assign({ ringLive: false, music: true, sfx: true, quality: matchMedia('(pointer: coarse)').matches ? 'med' : 'high' }, JSON.parse(localStorage.getItem(SET_KEY) || '{}'));
     this.applySettings();
     this.state = this.defaultState();
-    this.buildLevel();
-    this.R.cam.x = 18.5; this.R.cam.z = 50; this.R.cam.y = 0;
+    this.loadRegion('village', 'start');
+    this.R.cam.x = 25.5; this.R.cam.z = 26; this.R.cam.y = 0;
   }
   defaultState() {
     return {
       level: 1, xp: 0, inv: { ash: 3, emberMoss: 3, herb: 2, water: 3 }, weapons: ['quillKnife'], equipped: 'quillKnife', imbues: {},
       formulas: { fireball: { lvl: 1, xp: 0 }, mend: { lvl: 1, xp: 0 } }, quick: 'fireball', powers: [], power: null, flags: {}, chests: {}, party: [],
-      stats: { kills: 0, crafted: 0, casts: 0, time: 0 }, camp: 'village', pos: { x: 18.5, z: 58.5 }, hp: {}, bonusHp: 0,
+      stats: { kills: 0, crafted: 0, casts: 0, time: 0, maxHits: 0, champions: 0 }, camp: 'village', region: 'village', pos: null, hp: {}, bonusHp: 0, harvest: {}, caches: {}, ambushDone: {},
     };
   }
   setSetting(k, v) { this.settings[k] = v; localStorage.setItem(SET_KEY, JSON.stringify(this.settings)); this.applySettings(); }
@@ -50,36 +51,55 @@ export class Game {
   }
 
   // ------------------------------------------------------------ LEVEL
-  buildLevel() {
-    const w = (this.world = new World()), f = this.state.flags;
-    w.addCampfire(15.5, 18.4, true);
+  loadRegion(id, at) {
+    const def = REGIONS[id] || REGIONS.village, f = this.state.flags, s = this.state;
+    const w = (this.world = new World(def));
+    s.region = def.id;
     if (f.crackBroken) w.breakCrack();
     if (f.boulderBroken) w.breakBoulder();
     this.R.setWorldMesh(w.buildMesh());
     this.rebuildStatic();
-    this.enemies = []; this.projectiles = []; this.pickups = []; this.npcs = []; this.interact = [];
-    this.hero = new Hero(this, this.state.pos.x, this.state.pos.z);
-    this.companions = [];
-    for (const k of this.state.party) this.addCompanion(k, true);
-    for (const it of w.interact) {
-      if (it.type === 'boulder' && f.boulderBroken) continue;
-      const o = { ...it, y: w.groundAt(it.x, it.z) };
-      if (it.type === 'npc') { if (it.id === 'willow' && this.state.party.includes('willow')) continue; o.ent = new NPC(this, it.x, it.z, it.id, it.wander, it.sprite); this.npcs.push(o.ent); }
-      if (it.type === 'node') o.ready = true;
-      this.interact.push(o);
+    this.enemies = []; this.projectiles = []; this.pickups = []; this.npcs = []; this.interact = []; this.ghosts = []; this.floaters = [];
+    this.ambush = null; this.hitCount = 0; this.battleT = 0;
+    const p = typeof at === 'string' || !at ? w.entries[at] || w.entries.start || w.entries[Object.keys(w.entries)[0]] : at;
+    if (!this.hero) {
+      this.hero = new Hero(this, p.x, p.z);
+      this.companions = [];
+      for (const k of s.party) this.addCompanion(k, true);
+    } else {
+      const h = this.hero; h.x = p.x; h.z = p.z; h.y = w.groundAt(p.x, p.z); h.trail = []; h.act = null; h.lift = 0; h.kbx = h.kbz = 0;
+      for (const c of this.companions) { c.x = p.x + rand(-0.6, 0.6); c.z = p.z + 0.5; c.y = h.y; c.target = null; c.sniff = null; c.kbx = c.kbz = 0; }
     }
+    const harvested = s.harvest[def.id] || [];
+    w.interact.forEach((it, nid) => {
+      if (it.type === 'boulder' && f.boulderBroken) return;
+      const o = { ...it, nid, y: w.groundAt(it.x, it.z) };
+      if (it.type === 'npc') { if (it.id === 'willow' && s.party.includes('willow')) return; o.ent = new NPC(this, it.x, it.z, it.id, it.wander, it.sprite); this.npcs.push(o.ent); }
+      if (it.type === 'node') o.ready = !harvested.includes(nid);
+      this.interact.push(o);
+    });
+    this.exitGrace = 0.7;
+    this.breakables = w.breakables.filter((b) => !w.blocked(Math.floor(b.x), Math.floor(b.z))).map((b) => ({ ...b, y: w.groundAt(b.x, b.z), dead: false }));
+    this.caches = w.caches.filter((c) => !s.caches[c.id]).map((c) => ({ ...c, y: w.groundAt(c.x, c.z) }));
     this.spawnEnemies();
-    const hp = this.state.hp;
-    for (const m of this.party) if (hp[m.sprite]) m.hp = Math.min(m.maxHp, hp[m.sprite]);
-    this.ui.buildParty();
     this.zone = null;
+    this.ui.buildParty(); this.ui.buildMinimap?.();
+  }
+  // walk into an exit: fade out, load the linked region, fade in
+  transition(e) {
+    if (this.transit) return;
+    this.transit = { t: 0, e };
+    this.sound.sfx('dash', 0.5);
   }
   rebuildStatic() { const w = this.world; this.R.setStatic((b) => { for (const d of w.decor) b.push(frames[d.frame], d.x, d.y, d.z, { s: d.s, flip: d.flip }); }); }
   spawnEnemies() {
     this.enemies = []; this.bosses = []; this.activeBoss = null; this.world.gateClosed = false;
+    this.world.dyn.fill(0); this.ambush = null;
     for (const s of this.world.spawns) {
       if (BOSSES[s.type]) { if (!this.state.flags['dead_' + s.type]) { const b = new BOSSES[s.type](this, s.x, s.z); this.enemies.push(b); this.bosses.push(b); } continue; }
-      this.enemies.push(new Enemy(this, s.x, s.z, s.type));
+      const e = new Enemy(this, s.x, s.z, s.type);
+      if (Math.random() < 0.13) this.makeElite(e);
+      this.enemies.push(e);
     }
     this.ui.bossBar(null);
   }
@@ -96,10 +116,10 @@ export class Game {
   nextXp() { return Math.round(18 * Math.pow(this.state.level, 1.55)); }
 
   // ------------------------------------------------------------ FLOW
-  newGame() { localStorage.removeItem(SAVE_KEY); this.state = this.defaultState(); this.buildLevel(); this.start(true); }
+  newGame() { localStorage.removeItem(SAVE_KEY); this.state = this.defaultState(); this.hero = null; this.loadRegion('village', 'start'); this.start(true); }
   continueGame() {
     try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) this.state = Object.assign(this.defaultState(), s); } catch { /* corrupt save */ }
-    this.buildLevel(); this.start(false);
+    this.hero = null; this.loadRegion(this.state.region || 'village', this.state.pos || 'start'); this.start(false);
   }
   hasSave() { return !!localStorage.getItem(SAVE_KEY); }
   start(intro) {
@@ -118,7 +138,8 @@ export class Game {
   save() {
     if (this.mode !== 'play') return;
     const s = this.state; s.pos = { x: this.hero.x, z: this.hero.z }; s.hp = {}; for (const m of this.party) s.hp[m.sprite] = Math.max(1, Math.round(m.hp));
-    if (this.activeBoss) { const c = CAMPS[s.camp] || CAMPS.village; s.pos = { x: c.x, z: c.z }; }
+    s.region = this.world.id;
+    if (this.activeBoss || this.ambush) { const c = CAMPS[s.camp] || CAMPS.village; s.region = c[0]; s.pos = { x: c[1], z: c[2] }; }
     localStorage.setItem(SAVE_KEY, JSON.stringify(s));
   }
 
@@ -126,6 +147,8 @@ export class Game {
   has(cost) { return Object.entries(cost).every(([k, n]) => (this.state.inv[k] || 0) >= n); }
   take(cost) { for (const [k, n] of Object.entries(cost)) this.state.inv[k] -= n; }
   give(item, n = 1, pickup) {
+    if (item === 'berry') { for (const m of this.party) if (m.state !== 'down') this.heal(m, m === this.hero ? 14 : 8); this.sound.sfx('pickup'); return; }
+    if (item === 'heartRoot') { this.state.bonusHp = (this.state.bonusHp || 0) + 5; this.hero.maxHp = this.heroMaxHp(); this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + 5); this.sound.sfx('level'); this.ui.toast('Heart Root! Max HP +5.', 'heartRoot'); this.floater(this.hero.x, this.hero.y + 2.2, this.hero.z, 'MAX HP +5', '#ff9aa8', true); this.ui.buildParty(); return; }
     this.state.inv[item] = (this.state.inv[item] || 0) + n;
     if (pickup) { this.sound.sfx('pickup'); this.floater(this.hero.x, this.hero.y + 2, this.hero.z, `+${n} ${ITEMS[item].name}`, '#f4e6b0', false); }
   }
@@ -167,6 +190,7 @@ export class Game {
   }
   enemyNear(ent, r) { return this.enemies.some((e) => !e.dead && (!e.def.boss || e.active) && Math.hypot(e.x - ent.x, e.z - ent.z) < r); }
   meleeHit(a, range, arc, power, type, elem, hitSet, full, flat) {
+    if (a === this.hero) this.hitBreakables(a.x, a.z, range, a.fx, a.fz, arc);
     for (const e of this.enemies) {
       if (e.dead || hitSet.has(e) || (e.def.boss && !e.active)) continue;
       const dx = e.x - a.x, dz = e.z - a.z, d = Math.hypot(dx, dz);
@@ -175,10 +199,131 @@ export class Game {
       if (arc < 6 && d > e.r + 0.25 && (dx * a.fx + dz * a.fz) / d < Math.cos(arc / 2)) continue;
       hitSet.add(e);
       const w = WEAPONS[this.state.equipped];
+      if (a === this.hero && a.comboIdx === 2) { this.hitstop = Math.max(this.hitstop, 0.07); this.shake = Math.max(this.shake, 0.3); this.camPunch = 0.7; this.vibrate(25); }
       const dmg = flat ?? ((w.ranged ? 6 : w.dmg) + (this.state.level - 1) * 1.5) * power;
-      this.damage(e, dmg, { type, elem, src: a, kb: 2.5 + power * 1.5, full });
+      const kb = a === this.hero && a.act === 'attack' ? (a.comboIdx === 2 ? 6.5 : 1.4 + power * 0.8) : 2.5 + power * 1.5;
+      this.damage(e, dmg, { type, elem, src: a, kb, full });
     }
   }
+  // ---------------------------------------------------------- breakables (pots, tall grass)
+  hitBreakables(x, z, r, fx, fz, arc = 7) {
+    for (const b of this.breakables || []) {
+      if (b.dead) continue;
+      const dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz);
+      if (d > r + 0.35) continue;
+      if (arc < 6 && d > 0.4 && fx !== undefined && (dx * fx + dz * fz) / d < Math.cos(arc / 2)) continue;
+      this.breakIt(b);
+    }
+  }
+  breakIt(b) {
+    b.dead = true;
+    const pot = b.kind === 'pot';
+    for (let i = 0; i < 10; i++) { const a = rand(0, 6.28), s = rand(1, 3); this.fx.add({ x: b.x, y: b.y + 0.4, z: b.z, vx: Math.cos(a) * s, vy: rand(2, 4), vz: Math.sin(a) * s, grav: 12, life: rand(0.4, 0.8), frame: pot ? 'potShard' : 'grassBlade', mode: 'cut', s: rand(0.7, 1.1), floor: b.y, vr: rand(-8, 8), fade: false }); }
+    this.sound.sfx(pot ? 'stone' : 'swing', 0.5);
+    const r = Math.random();
+    const drop = pot ? (r < 0.3 ? 'berry' : r < 0.55 ? 'quill' : r < 0.7 ? ['ash', 'herb', 'clay', 'amber', 'emberMoss'][Math.floor(Math.random() * 5)] : r < 0.72 ? 'heartRoot' : null)
+      : (r < 0.16 ? 'berry' : r < 0.26 ? 'quill' : r < 0.31 ? 'herb' : null);
+    if (drop) this.pickups.push(new Pickup(this, b.x, b.y, b.z, drop, drop === 'quill' ? 2 : 1));
+  }
+  digCache(c) {
+    c.found = true; this.state.caches[c.id] = true;
+    for (const [k, n] of Object.entries(c.loot)) this.pickups.push(new Pickup(this, c.x, c.y, c.z, k, n));
+    if (Math.random() < 0.35) this.pickups.push(new Pickup(this, c.x, c.y, c.z, 'heartRoot'));
+    for (let i = 0; i < 12; i++) this.fx.dust(c.x, c.y, c.z);
+    this.fx.sparkle(c.x, c.y + 0.4, c.z, [1, 0.9, 0.5]);
+    this.sound.sfx('open'); this.sound.sfx('bark');
+    const n = Object.keys(this.state.caches).length;
+    this.ui.toast(`Bone dug up a hidden cache! (${n}/${TOTAL_CACHES})`, 'paw');
+  }
+  makeElite(e) {
+    e.elite = true; e.maxHp = e.hp = Math.round(e.maxHp * 2.6); e.scale *= 1.25; e.dmgMul = 1.4; e.name = 'Champion ' + e.name; e.speed *= 1.1;
+  }
+  countHit() {
+    this.hitCount = (this.hitT > 0 ? this.hitCount : 0) + 1; this.hitT = 1.7; this.hitPop = 1;
+    const s = this.state.stats; if (this.hitCount > (s.maxHits || 0)) s.maxHits = this.hitCount;
+    if (this.hitCount % 10 === 0) { this.hero.sp = Math.min(this.hero.maxSp, this.hero.sp + 10); this.floater(this.hero.x, this.hero.y + 2.4, this.hero.z, `${this.hitCount} HITS! +Spirit`, '#a8f0ff', true); this.sound.sfx('level'); }
+  }
+  vibrate(ms) { if (this.settings.haptics !== false && navigator.vibrate) try { navigator.vibrate(ms); } catch { /* not supported */ } }
+
+  // ---------------------------------------------------------- ambushes
+  checkAmbush() {
+    const h = this.hero;
+    if (this.ambush || this.activeBoss) return;
+    for (const a of this.world.ambushes) {
+      if (this.state.ambushDone[a.id]) continue;
+      if (Math.hypot((h.x - a.cx) / a.rx, (h.z - a.cz) / a.rz) > 0.7) continue;
+      const w = this.world; this.ambush = { a, wave: 0, foes: [], tiles: [] };
+      for (let z = Math.floor(a.cz - a.rz - 2); z <= a.cz + a.rz + 2; z++) for (let x = Math.floor(a.cx - a.rx - 2); x <= a.cx + a.rx + 2; x++) {
+        if (!w.inb(x, z)) continue; const d = Math.hypot((x + 0.5 - a.cx) / a.rx, (z + 0.5 - a.cz) / a.rz);
+        if (d > 0.98 && d < 1.4 && !w.blocked(x, z)) { w.dyn[w.i(x, z)] = 1; this.ambush.tiles.push([x, z]); }
+      }
+      for (const c of this.companions) if (Math.hypot((c.x - a.cx) / a.rx, (c.z - a.cz) / a.rz) > 0.9) { c.x = h.x + rand(-0.8, 0.8); c.z = h.z + rand(-0.5, 0.5); c.y = h.y; }
+      this.ui.banner('Ambush!', 'Survive every wave'); this.sound.sfx('roar', 0.7); this.shake = 0.5; this.vibrate(60);
+      this.spawnWave();
+      return;
+    }
+  }
+  spawnWave() {
+    const am = this.ambush, list = am.a.waves[am.wave];
+    am.foes = list.map(([type, x, z], k) => {
+      const e = new Enemy(this, x, z, type); e.state = 'chase'; e.ambush = true; e.home = { x: am.a.cx, z: am.a.cz };
+      if (am.wave === am.a.waves.length - 1 && k === 0) this.makeElite(e);
+      this.enemies.push(e); this.fx.explosion(x, e.y, z, 'stone', 0.9); this.fx.slam(x, e.y, z);
+      return e;
+    });
+    if (am.wave > 0) this.ui.toast(`Wave ${am.wave + 1}!`, 'el_fire');
+  }
+  updateAmbush() {
+    const am = this.ambush; if (!am) return;
+    if (am.foes.every((e) => e.dead)) {
+      am.wave++;
+      if (am.wave < am.a.waves.length) { setTimeout(() => this.ambush === am && this.spawnWave(), 700); am.foes = [{ dead: false }]; setTimeout(() => { if (am.foes.length === 1 && !am.foes[0].type) am.foes = []; }, 650); return; }
+      this.endAmbush(true);
+    }
+  }
+  endAmbush(won) {
+    const am = this.ambush; if (!am) return;
+    for (const [x, z] of am.tiles) this.world.dyn[this.world.i(x, z)] = 0;
+    this.ambush = null;
+    if (!won) return;
+    this.state.ambushDone[am.a.id] = true;
+    const y = this.world.groundAt(am.a.cx, am.a.cz);
+    for (const [k, n] of Object.entries(am.a.loot)) for (let i = 0; i < Math.min(n, 4); i++) this.pickups.push(new Pickup(this, am.a.cx, y, am.a.cz, k, i === 0 ? n - Math.min(n, 4) + 1 : 1));
+    this.pickups.push(new Pickup(this, am.a.cx, y, am.a.cz, 'heartRoot'));
+    this.ui.banner('Ambush cleared', 'The spoils are yours'); this.sound.sfx('open'); this.fx.sparkle(am.a.cx, y + 0.5, am.a.cz, [1, 0.9, 0.4]);
+    this.save();
+  }
+
+  // ---------------------------------------------------------- objectives (main quest tracker)
+  objective() {
+    const s = this.state, f = s.flags, P = s.party, has = (w) => s.weapons.includes(w);
+    if (!f.talkedElder) return { text: 'Speak with Grandmother Juniper', region: 'village', x: 23.2, z: 20.2 };
+    if (!P.includes('willow')) return { text: 'Find Willow by the spirit pole', region: 'village', x: 19.5, z: 14.6 };
+    if (!P.includes('bone')) return { text: f.captainDead ? 'Free Bone from the bone cage' : 'Defeat the Hollow Warden and free Bone', region: 'ashwood', x: 13.5, z: 28.6 };
+    if (!f.dead_thunderhide) return { text: 'Face Old Thunderhide in Thunder Meadow', region: 'ashwood', x: 57, z: 25 };
+    if (!has('boneBow')) return { text: 'Bring the Thunderhide bone to Flint', region: 'village', x: 31.4, z: 33.2 };
+    if (!f.boulderBroken) return { text: 'Shatter the boulders on the old stair', region: 'ashwood', x: 36, z: 11.5 };
+    if (!f.dead_cindermaw) return { text: 'Confront the source of the ash in Cinder Hollow', region: 'cliffs', x: 28, z: 10 };
+    if (!f.dead_stormEagle) return { text: 'Calm the Storm Eagle above Hornhill', region: 'terraces', x: 25, z: 8 };
+    if (!s.chests.alcove) return f.crackBroken ? { text: 'Open the sealed chest in the Alcove', region: 'cliffs', x: 50, z: 26.5 } : { text: 'Break the fused wall in the Cliff Houses', region: 'cliffs', x: 44.5, z: 26.5 };
+    return { text: 'Explore: find every cache, champion and secret', region: null };
+  }
+  // where to point: the objective itself, or the exit toward its region
+  objectiveTarget() {
+    const o = this.objective(); if (!o.region) return null;
+    if (o.region === this.world.id) return { x: o.x, z: o.z, exit: false, o };
+    const hop = nextHop(this.world.id, o.region); const ex = this.world.exits.find((e) => e.to === hop);
+    return ex ? { x: (ex.x0 + ex.x1) / 2, z: (ex.z0 + ex.z1) / 2, exit: true, to: REGIONS[hop].name, o } : null;
+  }
+  musicFor() {
+    if (this.activeBoss) return 'boss';
+    if (this.musicHold && this.time < this.musicHold.until) return this.musicHold.track;
+    if (this.ambush || this.battleT > 0) return 'battle';
+    return this.world.music;
+  }
+  totalCaches() { return TOTAL_CACHES; }
+  regionName(id) { return REGIONS[id]?.name || id; }
+
   enemyMelee(e, range, arc, dmg) {
     for (const p of this.party) {
       if (p.state === 'down') continue;
@@ -206,6 +351,7 @@ export class Game {
       if (mult === 0) { this.floater(t.x, y, t.z, 'IMMUNE', '#9a94a8', false); this.sound.sfx('resist'); fx.hitSpark(t.x, y - 0.4, t.z, o.elem); return; }
       const n = Math.max(1, Math.round(amt * mult * rand(0.9, 1.1)));
       t.hp -= n; t.flash = 1; t.hpShow = 3;
+      if (!o.dot) this.countHit();
       const col = mult >= 1.4 ? '#ffb040' : mult <= 0.65 ? '#a8a2b4' : '#fff4dc';
       this.floater(t.x, y, t.z, String(n), col, mult >= 1.4 || o.full, mult >= 1.4 ? 'WEAK!' : mult <= 0.65 ? 'resist' : '');
       if (!o.dot) { this.sound.sfx(mult >= 1.4 ? 'weak' : mult <= 0.65 ? 'resist' : 'hit'); fx.hitSpark(t.x, y - 0.4, t.z + 0.1, o.elem, o.full || mult >= 1.4); }
@@ -221,6 +367,7 @@ export class Game {
     } else {
       const n = Math.max(1, Math.round(amt * rand(0.9, 1.1)));
       t.hp -= n; t.flash = 0.55; t.iframes = t === this.hero ? 0.8 : 0.45;
+      if (t === this.hero) { this.vibrate(35); this.hitCount = 0; }
       this.floater(t.x, y, t.z, String(n), '#ff6a5a', false);
       this.sound.sfx('hurt');
       if (o.kb && o.src) { const dx = t.x - o.src.x, dz = t.z - o.src.z, l = Math.hypot(dx, dz) || 1; t.kbx = (dx / l) * o.kb; t.kbz = (dz / l) * o.kb; }
@@ -238,8 +385,13 @@ export class Game {
     e.dead = true; e.deathT = 0.0001; this.state.stats.kills++;
     this.fx.death(e); this.sound.sfx('die');
     if (e.def.boss) { const got = {}; for (const [item] of e.def.drops) got[item] = (got[item] || 0) + 1; for (const [k, n] of Object.entries(got)) this.give(k, n); setTimeout(() => this.ui.toast(`Gifts of ${e.def.name}: ${Object.entries(got).map(([k, n]) => `${n} ${ITEMS[k].name}`).join(', ')}`, Object.keys(got)[0]), 600); }
-    else for (const [item, p] of e.def.drops) if (Math.random() < p) this.pickups.push(new Pickup(this, e.x, e.y, e.z, item));
-    this.gainXp(e.def.xp);
+    else {
+      for (let k = 0; k < (e.elite ? 2 : 1); k++) for (const [item, p] of e.def.drops) if (Math.random() < p) this.pickups.push(new Pickup(this, e.x, e.y, e.z, item));
+      if (Math.random() < (e.elite ? 0.5 : 0.035)) this.pickups.push(new Pickup(this, e.x, e.y, e.z, 'heartRoot'));
+      if (Math.random() < 0.12) this.pickups.push(new Pickup(this, e.x, e.y, e.z, 'berry'));
+      if (e.elite) { this.state.stats.champions++; this.ui.toast(`${e.name} falls! Rich spoils.`, 'heartRoot'); }
+    }
+    this.gainXp(e.def.xp * (e.elite ? 3 : 1));
     this.hero.sp = Math.min(this.hero.maxSp, this.hero.sp + 8);
     if (e.type === 'bonecaptain' && !this.state.flags.captainDead) { this.state.flags.captainDead = true; this.ui.toast('The Hollow Warden’s bone key clatters free. The cage can be opened!', 'bone'); }
     if (e.def.boss) this.bossDefeated(e);
@@ -337,6 +489,7 @@ export class Game {
     }
   }
   aoe(x, z, r, dmg, elem, o) {
+    this.hitBreakables(x, z, r);
     for (const e of this.enemies) { if (e.dead || (e.def.boss && !e.active)) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < r + e.r) this.damage(e, dmg * (d < r * 0.5 ? 1 : 0.75), { elem, src: { x, z }, kb: 4, ...o }); }
   }
   chainJolt(h, tgt, pow) {
@@ -377,6 +530,7 @@ export class Game {
     for (const e of this.enemies) { if (e.dead || (e.def.boss && !e.active)) continue; if (Math.hypot(e.x - h.x, e.z - h.z) < r + e.r) this.damage(e, 14 + this.state.level * 2, { type: 'blunt', elem: 'storm', src: h, kb: 6, stun: 1.6, full: true }); }
     const b = this.interact.find((i) => i.type === 'boulder');
     if (b && Math.hypot(b.x - h.x, b.z - h.z) < 3.6) this.breakBoulder();
+    this.hitBreakables(h.x, h.z, r);
   }
   stormCall(h) {
     const targets = this.enemies.filter((e) => !e.dead && (!e.def.boss || e.active) && Math.hypot(e.x - h.x, e.z - h.z) < 9.5);
@@ -387,7 +541,7 @@ export class Game {
   breakBoulder() {
     const w = this.world; w.breakBoulder(); this.state.flags.boulderBroken = true; this.rebuildStatic();
     this.interact = this.interact.filter((i) => i.type !== 'boulder');
-    this.fx.debrisBurst(18.5, 0, 22.6); this.sound.sfx('break'); this.shake = 0.9; this.hitstop = 0.1;
+    { const bi = this.interact.find((i) => i.type === 'boulder') || this.hero; this.fx.debrisBurst(bi.x, this.world.groundAt(bi.x, bi.z), bi.z - 0.4); } this.sound.sfx('break'); this.shake = 0.9; this.hitstop = 0.1;
     this.ui.toast('The boulders split apart! The old stair is open.', 'thunderStomp');
     this.save();
   }
@@ -396,7 +550,7 @@ export class Game {
     if (!w.inb(tx, tz) || !w.crack[w.i(tx, tz)]) return;
     w.breakCrack(); this.state.flags.crackBroken = true;
     this.R.setWorldMesh(w.buildMesh());
-    this.fx.debrisBurst(28.5, w.groundAt(28.5, 12.5), 12.5); this.sound.sfx('break'); this.shake = 0.8; this.hitstop = 0.1;
+    { const ci = this.interact.find((i) => i.type === 'crack') || this.hero; this.fx.debrisBurst(ci.x - 0.2, w.groundAt(ci.x, ci.z), ci.z); } this.sound.sfx('break'); this.shake = 0.8; this.hitstop = 0.1;
     this.ui.toast('The bone-fused wall shatters!', 'fangRush');
   }
   selectPower(id) { this.state.power = id; this.sound.sfx('ui'); }
@@ -408,30 +562,28 @@ export class Game {
     this.activeBoss = b;
     if (b.type === 'cindermaw') {
       this.world.gateClosed = true;
-      for (const c of this.companions) { c.x = clamp(this.hero.x + rand(-1, 1), 16.6, 19.4); c.z = 6.8; c.y = this.world.groundAt(c.x, c.z); }
+      const ac = this.world.arena.comp; for (const c of this.companions) { c.x = ac.x + rand(-1.2, 1.2); c.z = ac.z; c.y = this.world.groundAt(c.x, c.z); }
       this.ui.banner('Cindermaw', 'the Ashen Hound');
     } else this.ui.banner(b.def.name, 'Spirit-beast');
-    this.sound.sfx('roar'); this.sound.play('boss'); this.shake = 0.6;
+    this.sound.sfx('roar'); this.musicHold = null; this.sound.play('boss'); this.shake = 0.6;
     this.ui.bossBar(b.name);
   }
   endBoss(b) {
     b.active = false; b.hp = b.maxHp; b.phase = 1; b.state = 'idle'; b.x = b.home.x; b.z = b.home.z; b.y = this.world.groundAt(b.x, b.z); b.st.stun = 0; b.lift = 0; b.rot = 0;
     if (this.activeBoss === b) this.activeBoss = null;
     this.world.gateClosed = false; this.ui.bossBar(null);
-    this.sound.play(this.world.zoneAt(this.hero.x, this.hero.z).music);
   }
   bossDefeated(b) {
     const f = this.state.flags; f['dead_' + b.type] = true;
     this.activeBoss = null; this.world.gateClosed = false;
     this.ui.bossBar(null); this.shake = 1; this.hitstop = 0.4; this.R.post.flash = [1, 0.9, 0.7, 0.8];
     for (let i = 0; i < 4; i++) setTimeout(() => this.fx.explosion(b.x + rand(-1.5, 1.5), b.y, b.z + rand(-0.5, 0.5), b.type === 'thunderhide' ? 'storm' : b.type === 'cindermaw' ? 'fire' : 'stone', 1.6), i * 220);
-    this.sound.sfx('boom');
+    this.sound.sfx('boom'); this.musicHold = { track: 'victory', until: this.time + 9 };
     const pw = POWERS.find((p) => p.id === b.def.power);
     setTimeout(() => {
       this.sound.sfx('power');
       if (!this.state.powers.includes(pw.id)) this.state.powers.push(pw.id);
       this.state.power = pw.id;
-      this.sound.play(this.world.zoneAt(this.hero.x, this.hero.z).music);
       const Q = (t) => ({ who: 'Quill', icon: 'portrait_quill', text: t }), N = (t) => ({ who: '', text: t });
       const lines = {
         quillking: [N('The Great Quillback curls into itself and goes still. Its spirit brushes past you — and your skin prickles with a thousand quills.'), Q('Thank you, Grandfather Porcupine. I’ll waste nothing you gave.'), N('Quill Burst is yours. Tap ⚡ to loose it. Swap powers any time in the Ring ◈ → Powers.')],
@@ -482,7 +634,7 @@ export class Game {
       case 'node': {
         if (!it.ready) { ui.toast('Picked clean. It will grow back after you rest at a fire.', it.item); return; }
         const n = it.item === 'quill' ? 4 : it.item === 'rime' || it.item === 'amber' ? 1 + (Math.random() < 0.5 ? 1 : 0) : 2;
-        it.ready = false; this.give(it.item, n, true); this.fx.sparkle(it.x, it.y + 0.2, it.z);
+        it.ready = false; (this.state.harvest[this.world.id] ||= []).push(it.nid); this.give(it.item, n, true); this.fx.sparkle(it.x, it.y + 0.2, it.z);
         if (!f['first_' + it.item]) { f['first_' + it.item] = true; ui.toast(`${ITEMS[it.item].name}: ${ITEMS[it.item].desc}`, it.item); }
         return;
       }
@@ -526,7 +678,7 @@ export class Game {
   maybeEnd() {
     const s = this.state, f = s.flags;
     if (f.sliceDone || !s.chests.alcove || !['quillBurst', 'thunderStomp', 'fangRush', 'stormCall'].every((p) => s.powers.includes(p))) return;
-    f.sliceDone = true; this.sound.play('victory'); setTimeout(() => this.ui.endCard(s.stats), 400);
+    f.sliceDone = true; this.musicHold = { track: 'victory', until: 1e9 }; this.sound.play('victory'); setTimeout(() => this.ui.endCard(s.stats), 400);
   }
   talk(id) {
     const s = this.state, f = s.flags, ui = this.ui;
@@ -598,7 +750,7 @@ export class Game {
   }
   rest(it) {
     const s = this.state;
-    s.camp = campFor(it.x, it.z);
+    s.camp = it.id || this.world.id; s.harvest = {};
     for (const m of this.party) { m.state = m.state === 'down' ? 'follow' : m.state; m.hp = m.maxHp; m.st.burn = 0; m.rot = 0; m.alpha = 1; }
     this.hero.sp = this.hero.maxSp;
     for (const i of this.interact) if (i.type === 'node') i.ready = true;
@@ -620,9 +772,11 @@ export class Game {
     this.ui.toast('Quill falls…', 'portrait_quill');
     setTimeout(() => {
       const c = CAMPS[this.state.camp] || CAMPS.village;
-      this.timeScale = 1;
-      const h = this.hero; h.x = c.x; h.z = c.z; h.y = this.world.groundAt(c.x, c.z); h.hp = h.maxHp; h.act = null; h.trail = []; h.st.burn = 0; h.lift = 0; h.sp = h.maxSp;
-      for (const m of this.companions) { m.x = c.x + rand(-1, 1); m.z = c.z + 0.8; m.y = h.y; m.hp = m.maxHp; m.state = 'follow'; m.rot = 0; m.alpha = 1; }
+      this.timeScale = 1; this.transit = null;
+      if (this.activeBoss) this.endBoss(this.activeBoss);
+      if (c[0] !== this.world.id) this.loadRegion(c[0], { x: c[1], z: c[2] });
+      const h = this.hero; h.x = c[1]; h.z = c[2]; h.y = this.world.groundAt(c.x, c.z); h.hp = h.maxHp; h.act = null; h.trail = []; h.st.burn = 0; h.lift = 0; h.sp = h.maxSp;
+      for (const m of this.companions) { m.x = c[1] + rand(-1, 1); m.z = c[2] + 0.8; m.y = h.y; m.hp = m.maxHp; m.state = 'follow'; m.rot = 0; m.alpha = 1; }
       if (this.activeBoss) this.endBoss(this.activeBoss);
       this.spawnEnemies(); this.projectiles = [];
       this.R.cam.x = h.x; this.R.cam.z = h.z; this.R.post.fade = 0;
@@ -643,16 +797,23 @@ export class Game {
 
   // ------------------------------------------------------------ LOOP
   update(dt) {
+    this.lastDt = dt;
     this.time += dt;
     const inp = this.input, ui = this.ui;
     inp.update(dt);
     ui.tick(dt);
     this.R.post.fade = Math.min(1, this.R.post.fade + dt * 1.5);
     this.R.post.flash[3] = Math.max(0, this.R.post.flash[3] - dt * 1.5);
-    if (this.mode === 'title') { const c = this.R.cam; c.x = 18.5 + Math.sin(this.time * 0.07) * 6; c.z = 49 + Math.sin(this.time * 0.05) * 4; c.y = 0; this.ambient(dt); this.fx.update(dt); inp.endFrame(); return; }
+    if (this.mode === 'title') { const c = this.R.cam; c.x = 25.5 + Math.sin(this.time * 0.07) * 6; c.z = 27 + Math.sin(this.time * 0.05) * 4; c.y = 0; this.ambient(dt); this.fx.update(dt); inp.endFrame(); return; }
     if (inp.btn.menu.pressed && !ui.lines && !ui.forgeOpen && !ui.cinematic) { if (ui.ringOpen) ui.closeRing(); else ui.openRing(); }
     const ringLive = ui.ringOpen && this.settings.ringLive && !ui.lines && !ui.forgeOpen && !ui.cinematic;
     if (ui.modal && !ringLive) { inp.endFrame(); return; }
+    if (this.transit) {
+      this.transit.t += dt; this.R.post.fade = Math.max(0, 1 - this.transit.t / 0.28);
+      if (this.transit.t >= 0.28 && !this.transit.loaded) { this.transit.loaded = true; const e = this.transit.e; this.loadRegion(e.to, e.at); this.R.cam.x = this.hero.x; this.R.cam.z = this.hero.z; this.R.cam.y = this.hero.y; this.save(); }
+      if (this.transit.t >= 0.32) this.transit = null;
+      inp.endFrame(); return;
+    }
     if (this.slowT > 0) { this.slowT -= dt; if (this.slowT <= 0) this.timeScale = 1; }
     dt *= this.timeScale;
     for (const gh of this.ghosts) gh.t += dt;
@@ -670,6 +831,19 @@ export class Game {
       if (d < bd && Math.abs((it.y ?? h.y) - h.y) < 1.2) { bd = d; this.nearInteract = it; }
     }
     h.update(dt);
+    this.exitGrace = Math.max(0, (this.exitGrace || 0) - dt);
+    if (!this.activeBoss && !this.ambush && !this.wiping && this.exitGrace <= 0) for (const ex of this.world.exits) if (h.x >= ex.x0 && h.x <= ex.x1 && h.z >= ex.z0 && h.z <= ex.z1) { this.transition(ex); break; }
+    this.checkAmbush(); this.updateAmbush();
+    // battle music: any non-boss foe hunting us
+    const engaged = this.enemies.some((e) => !e.dead && !e.def.boss && ['chase', 'windup', 'attack', 'recover'].includes(e.state) && Math.hypot(e.x - h.x, e.z - h.z) < 11);
+    if (engaged) this.battleT = 3.5; else this.battleT = Math.max(0, this.battleT - dt);
+    this.sound.play(this.musicFor());
+    if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) this.hitCount = 0; }
+    this.hitPop = Math.max(0, (this.hitPop || 0) - dt * 4);
+    this.camPunch = Math.max(0, (this.camPunch || 0) - dt * 3);
+    // Bone noses out hidden caches
+    const bone = this.companions.find((c) => c.kind === 'bone' && c.state !== 'down');
+    if (bone && !bone.sniff && !this.inCombat) for (const c of this.caches) if (!c.found && Math.hypot(c.x - h.x, c.z - h.z) < 6.5) { bone.sniff = c; this.sound.sfx('bark'); break; }
     for (const c of this.companions) c.update(dt);
     for (const n of this.npcs) n.update(dt);
     for (const e of this.enemies) {
@@ -687,14 +861,15 @@ export class Game {
     // spirit-beast engagement
     for (const b of this.bosses) {
       if (b.dead) continue;
-      if (b.type === 'cindermaw') { if (!b.active && h.z < 7.3 && h.y > 1.5) this.startBoss(b); continue; }
+      const ar = this.world.arena;
+      if (ar && b.type === ar.boss) { if (!b.active && h.z < ar.zMax) this.startBoss(b); continue; }
       const dh = Math.hypot(h.x - b.x, h.z - b.z);
       if (!b.active && !this.activeBoss && dh < b.def.aggro && this.world.los(b.x, b.z, h.x, h.z)) this.startBoss(b);
       else if (b.active && Math.hypot(h.x - b.home.x, h.z - b.home.z) > 15) { this.endBoss(b); ui.toast(`${b.def.name} turns away and rests. Its wounds close.`, b.def.power); }
     }
-    if (this.world.gateClosed && Math.random() < dt * 40) this.fx.gateFlame(rand(16, 20), 2, 8.5);
+    const arf = this.world.arena?.flame; if (this.world.gateClosed && arf && Math.random() < dt * 40) this.fx.gateFlame(rand(arf.x0, arf.x1), this.world.groundAt(arf.x0, arf.z), arf.z);
     const zn = this.world.zoneAt(h.x, h.z);
-    if (zn !== this.zone) { this.zone = zn; if (!this.activeBoss) { ui.banner(zn.name); this.sound.play(zn.music); } }
+    if (zn.name !== this.zone?.name) { this.zone = zn; if (!this.activeBoss) ui.banner(zn.name); }
     this.ambient(dt);
     this.camera(dt);
     inp.endFrame();
@@ -718,8 +893,10 @@ export class Game {
     let tx = h.x + h.fx * 0.5, tz = h.z + h.fz * 0.3;
     if (b) { tx = lerp(tx, b.x, 0.3); tz = lerp(tz, b.z, 0.3); }
     const k = Math.min(1, dt * 4.5);
-    c.x += (clamp(tx, 7, W - 7) - c.x) * k; c.z += (clamp(tz, 3, H - 3.5) - c.z) * k; c.y += (h.y - c.y) * Math.min(1, dt * 3);
-    c.dist = lerp(c.dist, b ? 16.5 : 14, Math.min(1, dt * 2));
+    const W = this.world.W, H = this.world.H;
+    const tall = Math.max(0, Math.min(1, (innerHeight / innerWidth - 0.9) / 1.1)); // portrait screens see further up/down the map
+    c.x += (clamp(tx, 7 - tall * 2.5, W - 7 + tall * 2.5) - c.x) * k; c.z += (clamp(tz, 3 + tall * 2.5, H - 3.5 - tall * 4.5) - c.z) * k; c.y += (h.y - c.y) * Math.min(1, dt * 3);
+    c.dist = lerp(c.dist, (b ? 16.5 : 14) - (this.camPunch || 0), Math.min(1, dt * (this.camPunch > 0 ? 10 : 2)));
     this.shake = Math.max(0, this.shake - dt * 2);
     this.shakeOff = this.shake > 0 ? [rand(-1, 1) * this.shake * 0.35, rand(-1, 1) * this.shake * 0.25] : [0, 0];
   }
@@ -750,7 +927,12 @@ export class Game {
           R.cut.push(frames[freed ? 'cage_broken' : 'cage'], it.x, it.y, it.z, {});
         }
       }
-      if (!this.state.flags.crackBroken) R.add.push(frames.glow, 28.05, 3.2, 12.5, { ay: 0.5, s: 1.0 + Math.sin(this.time * 2) * 0.15, col: [1, 0.45, 0.15, 0.35], em: 1 });
+      const cr = this.interact.find((i) => i.type === 'crack');
+      if (cr && !this.state.flags.crackBroken) R.add.push(frames.glow, cr.x - 0.45, cr.y + 1.2, cr.z, { ay: 0.5, s: 1.0 + Math.sin(this.time * 2) * 0.15, col: [1, 0.45, 0.15, 0.35], em: 1 });
+      for (const b of this.breakables) if (!b.dead) R.cut.push(frames[b.kind === 'pot' ? 'pot1' : 'tallgrass'], b.x, b.y, b.z, { s: b.kind === 'pot' ? 1 : 1.1 });
+      const bone = this.companions.find((c) => c.kind === 'bone');
+      for (const c of this.caches) if (!c.found && bone && Math.hypot(bone.x - c.x, bone.z - c.z) < 8 && Math.sin(this.time * 5 + c.x) > 0.3) R.add.push(frames.spark, c.x + Math.sin(this.time * 2) * 0.2, c.y + 0.3, c.z, { ay: 0.5, s: 0.4, col: [1, 0.9, 0.5, 0.9], em: 1 });
+      if (this.ambush) for (const [x, z] of this.ambush.tiles) { const y = this.world.groundAt(x + 0.5, z + 0.5); if (z + 0.6 > this.hero.z + 0.4 && Math.abs(x + 0.5 - this.hero.x) < 4) R.alpha.push(frames.stakes, x + 0.5, y, z + 0.6, { col: [1.3, 0.7, 0.6, 0.45] }); else R.cut.push(frames.stakes, x + 0.5, y, z + 0.6, { col: [1.3, 0.7, 0.6, 1] }); if (Math.random() < 0.02) this.fx.ember(x + 0.5, y + 0.6, z + 0.5); }
       for (const n of this.npcs) n.draw(R);
       for (const e of this.enemies) if (!e.dead || e.deathT < 0.6) e.draw(R);
       for (const m of this.companions) m.draw(R);
@@ -767,6 +949,6 @@ export class Game {
     R.render(this.time);
     c.x = sx; c.z = sz;
     this.ui.drawOverlay();
-    if (this.mode === 'play') this.ui.updateHud();
+    if (this.mode === 'play') { this.ui.updateHud(); this.ui.updateObjective(); this.ui.drawMinimap(this.lastDt || 0.016); }
   }
 }
