@@ -30,6 +30,7 @@ body.playing #hud, body.playing #controls { opacity: 1; }
 .card.down { filter: grayscale(1) brightness(.6); }
 .bar.gauge { height: 3px; } .bar.gauge i { background: #8ab8e8; transition: none; } .bar.gauge.full i { background: #ffe070; box-shadow: 0 0 6px #ffe070; }
 .bar.xp { height: 2px; border: 0; } .bar.xp i { background: #b08ae0; }
+.bar.sp { height: 3px; } .bar.sp i { background: linear-gradient(#a8f0ff, #3a9ac8); }
 #boss { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(150px + var(--sb)); width: min(520px, 76vw); text-align: center; }
 #boss .name { font-size: 14px; letter-spacing: .2em; color: var(--gold2); text-shadow: 0 2px 4px #000; text-transform: uppercase; }
 #boss .bar { height: 8px; border: 1px solid var(--line); background: rgba(10,6,12,.8); }
@@ -56,13 +57,16 @@ body.playing #hud, body.playing #controls { opacity: 1; }
 #btnMenu { top: calc(10px + var(--st)); right: calc(10px + var(--sr)); width: 48px; height: 48px; font-size: 22px; border-radius: 8px; }
 #pad { position: fixed; right: calc(14px + var(--sr)); bottom: calc(14px + var(--sb)); width: 210px; height: 200px; pointer-events: none; }
 #btnA { width: 92px; height: 92px; right: 6px; bottom: 6px; font-size: 14px; border-color: var(--gold); }
+#btnA b { position: absolute; right: 4px; top: 4px; background: var(--ink); border: 1px solid var(--line); border-radius: 9px; font-size: 11px; padding: 0 6px; color: #fff; }
 #btnA.talk { background: radial-gradient(circle at 40% 35%, rgba(120,100,50,.9), rgba(40,30,20,.9)); }
 #btnB { width: 62px; height: 62px; right: 108px; bottom: 0; }
 #btnC { width: 62px; height: 62px; right: 96px; bottom: 82px; }
 #btnC img { width: 34px; height: 34px; }
 #btnC b { position: absolute; right: -2px; bottom: -2px; background: var(--ink); border: 1px solid var(--line); border-radius: 9px; font-size: 11px; padding: 0 5px; min-width: 18px; color: #fff; }
 #btnC.empty { filter: grayscale(.8) brightness(.7); }
-#btnP { width: 58px; height: 58px; right: 18px; bottom: 112px; font-size: 26px; color: #ffb060; border-color: #e0702a; box-shadow: 0 0 14px rgba(255,120,40,.45); }
+#btnP { width: 60px; height: 60px; right: 18px; bottom: 110px; color: #8ae8ff; border-color: #6ac8e8; box-shadow: 0 0 14px rgba(120,210,255,.45); }
+#btnP img { width: 34px; height: 34px; }
+#btnP i { position: absolute; right: -2px; bottom: -2px; font-style: normal; font-size: 13px; background: var(--ink); border: 1px solid #6ac8e8; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
 #btnP.cool { filter: grayscale(1) brightness(.6); }
 
 /* ---------------- dialog */
@@ -73,30 +77,31 @@ body.playing #hud, body.playing #controls { opacity: 1; }
 #dialog .next { position: absolute; right: 14px; bottom: 6px; font-size: 11px; color: var(--gold); animation: bob 1s infinite; }
 @keyframes bob { 50% { transform: translateY(3px); } }
 
-/* ---------------- ring menu */
-#ring { position: fixed; inset: 0; z-index: 15; background: radial-gradient(circle, rgba(10,6,14,.55) 0%, rgba(10,6,14,.85) 70%); animation: fade .2s; }
+/* ---------------- ring menu (Secret of Evermore style: spins around Quill) */
+#ring { position: fixed; inset: 0; z-index: 15; background: radial-gradient(circle, rgba(10,6,14,.25) 0%, rgba(10,6,14,.72) 75%); animation: fade .2s; }
 @keyframes fade { from { opacity: 0; } }
-#ring .cat { position: absolute; top: calc(14px + var(--st)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; font-size: 18px; letter-spacing: .25em; text-transform: uppercase; color: var(--gold2); }
-#ring .cat button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 22px; }
-#ring .cat span { min-width: 150px; text-align: center; }
 #ringItems { position: absolute; inset: 0; pointer-events: none; }
-.ritem { position: absolute; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; border: 2px solid var(--line); background: radial-gradient(circle at 40% 35%, #3a2c3e, #140e16); pointer-events: auto; animation: pop .25s ease-out; display: flex; align-items: center; justify-content: center; }
-.ritem img { width: 36px; height: 36px; }
+.ritem { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 2px solid var(--line); background: radial-gradient(circle at 40% 35%, #3e2e30, #140e16); pointer-events: auto; display: flex; align-items: center; justify-content: center; transition: transform .15s, box-shadow .15s; box-shadow: 0 3px 8px rgba(0,0,0,.6); }
+.ritem img { width: 34px; height: 34px; }
 .ritem .glyph { font-size: 24px; color: var(--gold2); }
-.ritem .badge { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); background: var(--ink); border: 1px solid var(--line); border-radius: 8px; font-size: 10px; padding: 0 5px; white-space: nowrap; display: flex; align-items: center; }
+.ritem .badge { position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%); background: var(--ink); border: 1px solid var(--line); border-radius: 8px; font-size: 10px; padding: 0 5px; white-space: nowrap; display: flex; align-items: center; }
 .ritem .badge .badgeimg { width: 14px; height: 14px; }
-.ritem.active { border-color: #8ad0ff; box-shadow: 0 0 10px rgba(138,208,255,.5); }
-.ritem.sel { border-color: var(--gold2); box-shadow: 0 0 16px rgba(244,220,160,.7); transform: scale(1.12); }
-.ritem.locked img { filter: brightness(.6); }
-@keyframes pop { from { transform: scale(.3); opacity: 0; } }
-#ringInfo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(46vmin, 260px); text-align: center; pointer-events: auto; }
-#ringInfo .name { font-size: 18px; color: var(--gold2); letter-spacing: .05em; }
-#ringInfo .name small { font-size: 12px; color: #fff; }
-#ringInfo .desc { font-size: 12.5px; line-height: 1.4; margin: 6px 0; color: #e6dcc6; }
+.ritem.active { border-color: #7ad0c8; }
+.ritem.sel { border-color: var(--gold2); box-shadow: 0 0 18px rgba(244,220,160,.8), 0 3px 8px rgba(0,0,0,.6); transform: scale(1.28); z-index: 2; }
+.ritem.locked img { filter: brightness(.55); }
+#ringName { position: absolute; transform: translate(-50%, -50%); background: linear-gradient(rgba(36,24,28,.95), rgba(14,10,14,.95)); border: 1px solid var(--line); border-radius: 3px; padding: 4px 14px; font-size: 16px; color: var(--gold2); letter-spacing: .06em; white-space: nowrap; pointer-events: none; box-shadow: 0 3px 10px rgba(0,0,0,.5); }
+#ringName small { font-size: 11px; color: #fff; }
+.rbtn { position: absolute; transform: translate(-50%, -50%); width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--gold2); font-size: 15px; }
+#ringCat { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 3px; }
+#ringCat button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: var(--gold2); font-size: 12px; }
+#ringCat span { min-width: 92px; text-align: center; font-size: 13px; letter-spacing: .22em; text-transform: uppercase; color: var(--gold2); }
+#ringInfo { position: absolute; left: 50%; bottom: calc(14px + var(--sb)); transform: translateX(-50%); width: min(94vw, 520px); background: linear-gradient(rgba(24,16,28,.95), rgba(12,8,16,.96)); border: 1px solid var(--line); border-radius: 4px; padding: 10px 14px; text-align: center; pointer-events: auto; box-shadow: 0 6px 20px rgba(0,0,0,.6); }
+#ringInfo .desc { font-size: 13px; line-height: 1.4; color: #e6dcc6; }
 #ringInfo .dim, .dim { color: #a89c88; font-size: 11px; }
-#ringInfo .cost { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-#ringAction { margin-top: 10px; padding: 8px 16px; border-radius: 3px; border: 1px solid var(--gold); background: linear-gradient(#5a4430, #2a1e18); font-size: 13px; letter-spacing: .08em; }
-#ringClose { position: absolute; top: calc(14px + var(--st)); right: calc(14px + var(--sr)); width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 18px; }
+#ringInfo .cost { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+#ringInfo .cost:empty { display: none; }
+#ringAction { margin-top: 8px; padding: 8px 22px; border-radius: 3px; border: 1px solid var(--gold); background: linear-gradient(#5a4430, #2a1e18); font-size: 13px; letter-spacing: .1em; color: var(--gold2); }
+#ringClose { position: absolute; top: calc(12px + var(--st)); right: calc(12px + var(--sr)); width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 18px; color: var(--gold2); }
 .chip { display: inline-flex; align-items: center; gap: 3px; background: rgba(0,0,0,.45); border: 1px solid rgba(216,180,106,.35); border-radius: 10px; padding: 1px 7px 1px 3px; font-size: 11px; font-variant-numeric: tabular-nums; }
 .chip img { width: 18px; height: 18px; }
 .chip.lack { color: #ff8a7a; border-color: rgba(255,120,100,.5); }

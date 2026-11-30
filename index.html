@@ -29,25 +29,28 @@
   <div id="stickBase"><div id="stickKnob"></div></div>
   <button class="btn ui-block" id="btnMenu" data-btn="menu" aria-label="Ring menu">&#9672;</button>
   <div id="pad">
-    <button class="btn big ui-block" id="btnA" data-btn="attack"><span>Strike</span></button>
+    <button class="btn big ui-block" id="btnA" data-btn="attack"><span>Strike</span><b id="ammo" class="hidden"></b></button>
     <button class="btn ui-block" id="btnB" data-btn="dash"><span>Dash</span></button>
     <button class="btn ui-block" id="btnC" data-btn="cast"><img id="quickIcon" class="px" alt=""><b id="quickCount"></b></button>
-    <button class="btn ui-block hidden" id="btnP" data-btn="power">&#9889;</button>
+    <button class="btn ui-block hidden" id="btnP" data-btn="power"><img id="powerIcon" class="px" alt=""><i>&#9889;</i></button>
   </div>
 </div>
 
 <div id="dialog" class="hidden ui-block"><div class="who"></div><div class="text"></div><div class="next">&#9660;</div></div>
 
 <div id="ring" class="hidden ui-block">
-  <div class="cat"><button id="ringPrev">&#8249;</button><span id="ringTitle"></span><button id="ringNext">&#8250;</button></div>
+  <div id="ringName"></div>
   <div id="ringItems"></div>
-  <div id="ringInfo"><div class="name"></div><div class="desc"></div><div class="cost"></div><button id="ringAction"></button></div>
+  <button id="ringL" class="rbtn" aria-label="Spin left">&#9664;</button>
+  <button id="ringR" class="rbtn" aria-label="Spin right">&#9654;</button>
+  <div id="ringCat"><button id="ringUp">&#9650;</button><span id="ringTitle"></span><button id="ringDown">&#9660;</button></div>
+  <div id="ringInfo"><div class="desc"></div><div class="cost"></div><button id="ringAction"></button></div>
   <button id="ringClose" aria-label="Close">&#10005;</button>
 </div>
 
 <div id="forge" class="hidden ui-block panel">
-  <h2>Hesk&rsquo;s Bone-Forge</h2>
-  <div class="tabs"><button data-tab="craft">Forge</button><button data-tab="imbue">Imbue</button></div>
+  <h2>Flint&rsquo;s Carving Stump</h2>
+  <div class="tabs"><button data-tab="craft">Carve</button><button data-tab="imbue">Imbue</button></div>
   <div class="body scroll"></div>
   <button class="close">Leave</button>
 </div>
@@ -59,7 +62,7 @@
     <div class="lbl">Vertical Slice Complete</div>
     <h1>Quill and Bone</h1>
     <div class="sub">of Ash &amp; Fang</div>
-    <p>Bone is home, Cindermaw is cinders, and Fang Rush is yours. The eastern road, the drowned chapel and the Quill-Eater wait beyond this slice.</p>
+    <p>Bone is home, the Thunderhide Bow sings, and three spirit-beasts have given you their strength. The ash has stopped falling on Ember Creek &mdash; for now. The Drowned Heron and the Quill-Eater wait beyond this slice.</p>
     <div class="stats"></div>
     <button>Keep exploring</button>
   </div>

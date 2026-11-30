@@ -97,6 +97,14 @@ export class FX {
   coneTele(e, dur) {
     for (let i = 1; i <= 5; i++) { const d = i * 1.1; this.add({ x: e.x + e.fx * d, y: e.y + 0.04, z: e.z + e.fz * d, frame: 'disc', flat: true, life: dur, s: 0.12 * i + 0.1, s1: 0.18 * i + 0.15, col: [1, 0.3, 0.1, 0.45], fade: false }); }
   }
+  lineTele(x, y, z, dx, dz, len, dur) {
+    for (let d = 0.8; d < len; d += 0.9) this.add({ x: x + dx * d, y: this.g.world.groundAt(x + dx * d, z + dz * d) + 0.04, z: z + dz * d, frame: 'disc', flat: true, life: dur, s: 0.22, s1: 0.32, col: [1, 0.3, 0.1, 0.5], fade: false });
+  }
+  shock(x, y, z, r, c) {
+    for (let k = 0; k < 3; k++) this.add({ x, y: y + 0.05 + k * 0.01, z, frame: 'ring', flat: true, life: 0.35 + k * 0.12, s: 0.3, s1: r * 0.75, col: [...c, 1] });
+    for (let i = 0; i < 24; i++) { const a = rand(0, TAU); this.add({ x: x + Math.cos(a) * r * 0.6, y: y + 0.1, z: z + Math.sin(a) * r * 0.6, vx: Math.cos(a) * 5, vy: rand(1, 3), vz: Math.sin(a) * 5, grav: 8, life: 0.5, frame: 'spark', s: 0.6, col: [...c, 1] }); }
+    this.light(x, y + 1, z, c, 7, 0.4, 3);
+  }
   breath(e) {
     const ox = e.x + e.fx * 2.2, oz = e.z + e.fz * 0.6;
     for (let i = 0; i < 3; i++) {

@@ -28,6 +28,7 @@ export class Input {
   onDown(e) {
     if (e.target.closest('.ui-block')) return;
     if (!this.enabled) return;
+    if (this.onTap?.(e.clientX, e.clientY)) { e.preventDefault(); return; }
     if (this.stick.id === null && e.clientX < window.innerWidth * 0.55) {
       e.preventDefault();
       this.stick.id = e.pointerId; this.stick.ox = e.clientX; this.stick.oy = e.clientY; this.stick.x = this.stick.y = 0;

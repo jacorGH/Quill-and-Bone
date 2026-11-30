@@ -1,43 +1,50 @@
 # Quill and Bone: of Ash & Fang
 
-An HD-2D (Octopath-style) action RPG for mobile web. This is the **tech demo / vertical slice**: it plays like Secret of Evermore / Secret of Mana, with alchemy, weapons forged from monster parts, animal and NPC companions, and boss powers you take and keep (Mega Man / Brave Fencer style).
+An HD-2D (Octopath-style) action RPG for mobile web, set in a tribal frontier world. This is the **tech demo / vertical slice**: it plays like Secret of Evermore / Secret of Mana. You get porcupine-quill arrows, a bow carved from a great ox-spirit's bone, alchemy, weapons carved from what the hunt gives, animal and NPC companions, and powers taken from spirit-beasts (Mega Man style).
 
 It has no dependencies and no build step. It's plain ES modules with a custom WebGL2 renderer, and all art and audio are generated in code when the game boots.
 
+## The world
+**Ember Creek** is a camp of painted hide lodges beside a creek, and the Ashwood, the Thunder Meadow and the Cliff Houses of the Old Ones lie beyond it. Ash has been falling for three nights. It has woken the restless dead (the Hollow) and driven the spirit-beasts wild. The camp's teaching runs through everything you do: *take what is given, use every part, give thanks.* Every weapon is carved from what the hunt gives, and every power is a beast's gift.
+
+The people, places and spirits are an original fictional culture inspired by Indigenous North American settings, not any specific nation. I deliberately left out sacred regalia such as feather headdresses.
+
 ## Play the slice
-1. **Wick Hamlet.** Talk to Elder Bram by the fire. Sister Tallow at the shrine joins you (NPC healer and caster).
-2. **The Ashwood.** Cross the bridge. Marrow Rats drop **Fang** and **Hide**; Bonewalkers drop **Bone**.
-3. **Bandit camp (west).** Defeat the **Bone Captain** for the key, then free **Bone**, your wolf-dog. When you stand still, Bone digs up ingredients (a nod to Evermore). The camp's tome teaches **Hardball**.
-4. **Hesk's Bone-Forge.** Forge the Bone Club or Fang Saber, and **imbue** weapons with Fire, Frost, Stone or Storm.
-5. **Ember Ruins.** Ember Wisps are immune to fire and weak to frost. Learn **Frost Lance**, gather Rime Salt, and rest at the ruins campfire.
-6. **Cinder Hollow.** Fight **Cindermaw, the Ashen Hound**. It has two phases: pounce, fire breath, ember rain, and it summons wisps.
-7. Beating it gives you the power **Fang Rush**. Use it to shatter the bone-fused wall on the east side of the ruins and claim the **Spark Jolt** formula. That ends the slice.
+1. **Ember Creek.** Talk to Grandmother Juniper at the council fire. Willow, a healer, joins you at the spirit pole.
+2. **The Ashwood.** **Quillbacks** (porcupines) shoot quills at you and drop **Quills**, your arrows. Fallen logs hold shed quills you can gather.
+3. **Hollow camp (west).** Defeat the **Hollow Warden** for the bone key and free **Bone**, your wolf-dog. A painted hide there teaches **Hardball**.
+4. **Quill Den (west).** Beat **The Great Quillback** (it rolls and fires quill volleys) and it gives you **Quill Burst**.
+5. **Thunder Meadow (east).** **Old Thunderhide** is a great round ox-spirit. It charges, stomps, and gets dazed when it slams into a tree. Beating it gives you **Thunder Stomp**, plus the **Thunderhide Bone & Horn**.
+6. **Flint's Carving Stump.** Carve the **Thunderhide Bow**. It shoots porcupine quills; hold the button for a piercing power shot. Imbue it to make fire, frost, stone or storm arrows.
+7. **The old stair.** **Thunder Stomp** shatters the boulders sealing it.
+8. **Cliff Houses → Cinder Hollow.** Fight **Cindermaw** and take **Fang Rush**, which breaks the fused wall that hides the **Spark Jolt** formula. That ends the slice.
 
 ## Controls
 | Touch | Keyboard | Gamepad |
 |---|---|---|
 | Left thumb anywhere: floating joystick | WASD / arrows | Left stick / D-pad |
-| **Strike** (also Talk/Use), or tap the right side of the screen | Space / J | A |
-| Hold Strike when the gauge is full: charged spin | hold Space | hold A |
+| **Strike / Shoot**, also Talk, Gather, Open, Rest... | Space / J | A |
+| **Tap anything near you** (plants, chests, people, the fire) to use it | — | — |
+| Hold Strike when the gauge is full: spin attack, or a piercing shot with the bow | hold Space | hold A |
 | **Dash** (i-frames) | K / Shift | B |
 | Flask: cast quick formula | L / Q | X |
-| ⚡ Power (once earned) | F / I | Y |
+| ⚡ Readied beast power (costs Spirit) | F / I | Y |
 | ◈ Ring menu | E / Tab | Start |
 
-The **power gauge** works like Secret of Mana's. Swinging before 100% does reduced damage.
+**Ring menu (Secret of Evermore style).** The ring spins around Quill and the selected item sits at the top. Spin it with ◀ ▶ or a sideways swipe, and switch rings with ▲ ▼ or an up/down swipe. Tap the top item to use it. The rings are Weapons, Alchemy, Powers, Pouch and Options.
 
-## Systems in the slice
+## Systems
+- **Beast powers (Mega Man style):** each spirit-beast gives a power. Ready one on ⚡ from the Powers ring; it costs **Spirit** (the cyan bar), which refills over time and when foes fall.
+- **Bow & quills:** quills are ammo, so hunt Quillbacks, gather them from logs, or let Bone dig some up.
 - **Alchemy:** formulas take two ingredients each and level up as you use them (Lv1–9).
   - Fireball = Ash + Ember Moss
-  - Hardball = Clay + Bone Dust
+  - Hardball = Creek Clay + Bone Dust
   - Frost Lance = Rime Salt + Spring Water
   - Spark Jolt = Amber + Spring Water
-  - Mend = Wild Herb + Spring Water
-- **Monster-part crafting:** recipes in `js/data.js → RECIPES`. Weapons have damage types (slash / pierce / blunt), and each enemy has its own type and element multipliers, so a weak hit shows **WEAK!** and an immune one shows **IMMUNE**.
-- **Imbuing:** permanently sear an element into a weapon at the forge.
-- **Companions:** follow your trail, fight on their own, get downed and revive. Tallow heals.
-- **Powers:** `POWERS` in `data.js`. Locked silhouettes tease future bosses.
-- **Progression:** party level/XP, formula levels, and saving at campfires. Resting heals, regrows ingredient nodes and respawns enemies.
+  - Mend = Yarrow + Spring Water
+- **Carving & imbuing:** Bone Club, Fang Hatchet, Thunderhide Bow and Cinder Lance. Imbuing adds Fire, Frost, Stone or Storm. Weak hits show **WEAK!** and immune foes show **IMMUNE**.
+- **Companions:** Bone bites and finds ingredients; Willow heals and throws spirit-fire.
+- **See-through scenery:** trees and props between the camera and Quill dither away, the way Octopath handles it.
 
 ## Renderer (HD-2D)
 `js/renderer.js` uses WebGL2 with no libraries:
@@ -57,7 +64,7 @@ js/game.js      state, combat, alchemy, crafting, story, save/load, camera, ligh
 js/renderer.js  HD-2D WebGL2 renderer + sprite batches
 js/world.js     map generation, diorama mesh, collision, decor, spawns
 js/entities.js  Hero, Companion, NPC, Enemy, Boss, Projectile, Pickup
-js/art.js       procedural pixel art (tiles, sprites, icons)  ← swap in real sprite sheets later
+js/art.js       procedural pixel art (tiles, lodges, sprites, icons)  ← swap in real sprite sheets later
 js/fx.js        particles, telegraphs, transient lights
 js/ui.js        HUD, dialog, ring menu, forge, cinematics, damage numbers
 js/data.js      ALL tunables: items, formulas, weapons, recipes, enemies, powers

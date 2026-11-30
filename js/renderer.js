@@ -73,7 +73,7 @@ void main(){
 }`;
 const SPR_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uTex; uniform int uMode; uniform float uShadowPass;
+uniform sampler2D uTex; uniform int uMode; uniform float uShadowPass; uniform vec4 uOcc;
 ${LIGHT_GLSL}
 in vec3 vPos; in vec2 vUV; in vec4 vCol; in vec4 vPar; in vec4 vLight;
 out vec4 o;
@@ -81,6 +81,11 @@ void main(){
   vec4 t = texture(uTex, vUV) * vCol;
   if (uShadowPass > 0.5) { if (t.a < 0.5) discard; o = vec4(1.0); return; }
   if (uMode == 0 && t.a < 0.5) discard;
+  // HD-2D see-through: scenery standing between the camera and the hero is dithered away
+  if (uOcc.w > 0.5 && vPos.z > uOcc.z + 0.35) {
+    float dd = length((gl_FragCoord.xy - uOcc.xy) / uOcc.w);
+    if (dd < 1.0) { float m = mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y) * 2.0, 3.0); if (m < (dd < 0.7 ? 2.0 : 1.0)) discard; }
+  }
   vec3 c = t.rgb;
   if (vPar.z < 0.5) {
     float sh = shadowAt(vLight);
@@ -275,6 +280,7 @@ export class Renderer {
     const gl = this.gl; this.time = time;
     this.resize(); this.matrices();
     this.cut.upload(); this.alpha.upload(); this.add.upload();
+    if (this.focus) { const p = project(this.vp, this.focus[0], this.focus[1] + 0.9, this.focus[2]); this.occ = [p[0] * this.w, (1 - p[1]) * this.h, this.focus[2], this.h * 0.16]; } else this.occ = null;
     gl.disable(gl.CULL_FACE);
     // shadow pass
     if (this.quality.shadows) {
@@ -284,7 +290,7 @@ export class Renderer {
       gl.bindVertexArray(this.wvao); gl.drawElements(gl.TRIANGLES, this.wcount, gl.UNSIGNED_INT, 0);
       gl.useProgram(this.spr.p); this.setCommon(this.spr, false, true);
       gl.uniformMatrix4fv(this.spr.u.uVP, false, this.lightVP); gl.uniform1f(this.spr.u.uShadowPass, 1); gl.uniform3fv(this.spr.u.uUp, UP); gl.uniform1i(this.spr.u.uMode, 0);
-      gl.uniform1f(this.spr.u.uShadowOn, 0);
+      gl.uniform1f(this.spr.u.uShadowOn, 0); gl.uniform4fv(this.spr.u.uOcc, [0, 0, 0, 0]);
       this.stat?.draw(); this.cut.draw();
     }
     // scene
@@ -294,7 +300,9 @@ export class Renderer {
     gl.useProgram(this.world.p); this.setCommon(this.world, true);
     gl.bindVertexArray(this.wvao); gl.drawElements(gl.TRIANGLES, this.wcount, gl.UNSIGNED_INT, 0);
     gl.useProgram(this.spr.p); this.setCommon(this.spr, false); gl.uniform1f(this.spr.u.uShadowPass, 0); gl.uniform3fv(this.spr.u.uUp, UP);
-    gl.uniform1i(this.spr.u.uMode, 0); this.stat?.draw(); this.cut.draw();
+    gl.uniform1i(this.spr.u.uMode, 0);
+    gl.uniform4fv(this.spr.u.uOcc, this.occ ? [this.occ[0], this.occ[1], this.occ[2], this.occ[3]] : [0, 0, 0, 0]); this.stat?.draw();
+    gl.uniform4fv(this.spr.u.uOcc, [0, 0, 0, 0]); this.cut.draw();
     gl.enable(gl.BLEND); gl.depthMask(false);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1i(this.spr.u.uMode, 1); this.alpha.draw();
     gl.blendFunc(gl.ONE, gl.ONE); gl.uniform1i(this.spr.u.uMode, 2); this.add.draw();

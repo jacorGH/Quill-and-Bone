@@ -4,46 +4,51 @@ export const ELEMENTS = {
   fire: { name: 'Fire', color: [1.0, 0.5, 0.15] },
   frost: { name: 'Frost', color: [0.5, 0.85, 1.0] },
   stone: { name: 'Stone', color: [0.8, 0.65, 0.45] },
-  storm: { name: 'Storm', color: [1.0, 0.95, 0.4] },
+  storm: { name: 'Storm', color: [0.55, 0.9, 1.0] },
 };
 
 export const ITEMS = {
-  // alchemy ingredients
-  ash: { name: 'Ash', kind: 'ingredient', desc: 'Fine grey ash. Remembers the fire.' },
+  // medicine-pouch ingredients (alchemy)
+  ash: { name: 'Ash', kind: 'ingredient', desc: 'Fine grey ash. It remembers the fire.' },
   emberMoss: { name: 'Ember Moss', kind: 'ingredient', desc: 'Moss that smoulders without burning.' },
-  clay: { name: 'Clay', kind: 'ingredient', desc: 'Heavy riverbank clay.' },
-  boneDust: { name: 'Bone Dust', kind: 'ingredient', desc: 'Ground from the restless dead.' },
-  rime: { name: 'Rime Salt', kind: 'ingredient', desc: 'Salt that frosts the fingers.' },
-  water: { name: 'Spring Water', kind: 'ingredient', desc: 'Clear water from the Wick.' },
-  herb: { name: 'Wild Herb', kind: 'ingredient', desc: 'Bitter, but it knits flesh.' },
-  amber: { name: 'Amber', kind: 'ingredient', desc: 'Tree-blood holding a spark.' },
-  // monster parts (crafting)
+  clay: { name: 'Creek Clay', kind: 'ingredient', desc: 'Heavy red clay from the creek bank.' },
+  boneDust: { name: 'Bone Dust', kind: 'ingredient', desc: 'Ground from the Hollow Walkers.' },
+  rime: { name: 'Rime Salt', kind: 'ingredient', desc: 'Salt that frosts the fingers. Found in the cliff houses.' },
+  water: { name: 'Spring Water', kind: 'ingredient', desc: 'Clear water from Ember Creek.' },
+  herb: { name: 'Yarrow', kind: 'ingredient', desc: 'Bitter leaf. It closes wounds.' },
+  amber: { name: 'Amber', kind: 'ingredient', desc: 'Tree-blood holding a spark of storm.' },
+  // gifts of the hunt (crafting)
+  quill: { name: 'Quill', kind: 'ammo', desc: 'A porcupine quill — straight, light, deadly. Your arrows.' },
   bone: { name: 'Bone', kind: 'part', desc: 'Sturdy bone. Good for a club.' },
   fang: { name: 'Fang', kind: 'part', desc: 'A sharp fang. Good for an edge.' },
-  hide: { name: 'Hide', kind: 'part', desc: 'Tough hide for grips and wraps.' },
+  hide: { name: 'Hide', kind: 'part', desc: 'Tough hide for grips, sinew and string.' },
+  oxBone: { name: 'Thunderhide Bone', kind: 'part', desc: 'A great curved rib, springy as green ash. A bow waits inside it.' },
+  thunderHorn: { name: 'Thunder Horn', kind: 'part', desc: 'Horn that still hums with the storm.' },
   cinderHeart: { name: 'Cinder Heart', kind: 'part', desc: 'Still beating with ember-light.' },
 };
 
 // Alchemy formulas (Secret of Evermore style: two ingredients, levels up with use)
 export const FORMULAS = {
   fireball: { name: 'Fireball', elem: 'fire', cost: { ash: 1, emberMoss: 1 }, target: 'enemy', power: 14, desc: 'Homing fire. Burns.' },
-  hardball: { name: 'Hardball', elem: 'stone', cost: { clay: 1, boneDust: 1 }, target: 'enemy', power: 18, desc: 'Lobbed stone. Stuns. Shatters the dead.' },
+  hardball: { name: 'Hardball', elem: 'stone', cost: { clay: 1, boneDust: 1 }, target: 'enemy', power: 18, desc: 'Lobbed stone. Stuns. Shatters the Hollow.' },
   frostLance: { name: 'Frost Lance', elem: 'frost', cost: { rime: 1, water: 1 }, target: 'enemy', power: 16, desc: 'Piercing ice. Chills.' },
   sparkJolt: { name: 'Spark Jolt', elem: 'storm', cost: { amber: 1, water: 1 }, target: 'enemy', power: 12, desc: 'Chains between foes.' },
   mend: { name: 'Mend', elem: 'none', cost: { herb: 1, water: 1 }, target: 'party', power: 30, desc: 'Heals the whole party.' },
 };
 
 export const WEAPONS = {
-  ironQuill: { name: 'Iron Quill', type: 'pierce', dmg: 7, speed: 1.15, range: 1.5, arc: 1.4, desc: 'A scribe’s blade shaped like a quill.' },
-  boneClub: { name: 'Bone Club', type: 'blunt', dmg: 10, speed: 0.8, range: 1.4, arc: 1.9, desc: 'Crushes bone. Slow.' },
-  fangSaber: { name: 'Fang Saber', type: 'slash', dmg: 9, speed: 1.3, range: 1.6, arc: 2.0, desc: 'Quick, wide cuts.' },
-  cinderPike: { name: 'Cinder Pike', type: 'pierce', dmg: 13, speed: 0.95, range: 2.2, arc: 1.0, innate: 'fire', desc: 'Long reach. Born of fire.' },
+  quillKnife: { name: 'Quill Knife', type: 'pierce', dmg: 7, speed: 1.15, range: 1.5, arc: 1.4, desc: 'A bone-handled knife shaped like a great quill.' },
+  boneClub: { name: 'Bone Club', type: 'blunt', dmg: 10, speed: 0.8, range: 1.4, arc: 1.9, desc: 'Crushes the Hollow. Slow.' },
+  fangHatchet: { name: 'Fang Hatchet', type: 'slash', dmg: 9, speed: 1.3, range: 1.6, arc: 2.0, desc: 'Quick, wide cuts.' },
+  boneBow: { name: 'Thunderhide Bow', type: 'pierce', dmg: 9, speed: 1.05, range: 11, arc: 0, ranged: true, desc: 'Strung with sinew, shoots porcupine quills. Charge for a piercing shot.' },
+  cinderLance: { name: 'Cinder Lance', type: 'pierce', dmg: 13, speed: 0.95, range: 2.2, arc: 1.0, innate: 'fire', desc: 'Long reach. Born of fire.' },
 };
 
 export const RECIPES = [
   { id: 'boneClub', cost: { bone: 4, hide: 1 } },
-  { id: 'fangSaber', cost: { fang: 3, hide: 2 } },
-  { id: 'cinderPike', cost: { cinderHeart: 1, bone: 3, fang: 2 } },
+  { id: 'fangHatchet', cost: { fang: 3, hide: 2 } },
+  { id: 'boneBow', cost: { oxBone: 1, thunderHorn: 1, hide: 2 }, bonus: { quill: 12 } },
+  { id: 'cinderLance', cost: { cinderHeart: 1, bone: 3, fang: 2 } },
 ];
 
 export const IMBUES = {
@@ -61,14 +66,20 @@ export const ENEMIES = {
     types: { slash: 1.5, pierce: 1, blunt: 1 }, elems: { fire: 1.5, frost: 1, stone: 1, storm: 1 },
     drops: [['fang', 0.55], ['hide', 0.6], ['boneDust', 0.15]],
   },
+  quillback: {
+    name: 'Quillback', sprite: 'quillback', dirs: 'side', hp: 30, dmg: 6, speed: 1.6, r: 0.4, xp: 6, w: 28, h: 20,
+    ai: 'quiller', aggro: 6.5, kb: 0.9,
+    types: { slash: 0.7, pierce: 0.8, blunt: 1.5 }, elems: { fire: 1.4, frost: 1, stone: 1.2, storm: 1 },
+    drops: [['quill', 1], ['quill', 1], ['quill', 0.7], ['hide', 0.5]],
+  },
   bonewalker: {
-    name: 'Bonewalker', sprite: 'bonewalker', dirs: 'all', hp: 38, dmg: 8, speed: 1.5, r: 0.38, xp: 8, w: 20, h: 28,
+    name: 'Hollow Walker', sprite: 'bonewalker', dirs: 'all', hp: 38, dmg: 8, speed: 1.5, r: 0.38, xp: 8, w: 20, h: 32,
     ai: 'brute', aggro: 7, kb: 0.7,
     types: { slash: 0.6, pierce: 0.5, blunt: 1.8 }, elems: { fire: 1, frost: 0.8, stone: 2, storm: 1 },
     drops: [['bone', 0.9], ['boneDust', 0.6]],
   },
   bonecaptain: {
-    name: 'Bone Captain', sprite: 'bonecaptain', dirs: 'all', hp: 70, dmg: 11, speed: 1.6, r: 0.4, xp: 16, w: 20, h: 28, scale: 1.15,
+    name: 'Hollow Warden', sprite: 'bonecaptain', dirs: 'all', hp: 70, dmg: 11, speed: 1.6, r: 0.4, xp: 16, w: 20, h: 32, scale: 1.15,
     ai: 'brute', aggro: 8, kb: 0.4,
     types: { slash: 0.6, pierce: 0.5, blunt: 1.8 }, elems: { fire: 1, frost: 0.8, stone: 2, storm: 1.2 },
     drops: [['bone', 1], ['bone', 0.8], ['boneDust', 1]],
@@ -79,18 +90,35 @@ export const ENEMIES = {
     types: { slash: 0.5, pierce: 0.5, blunt: 0.5 }, elems: { fire: 0, frost: 2.2, stone: 0.8, storm: 1.3 },
     drops: [['ash', 0.8], ['emberMoss', 0.5]],
   },
+  // ---- spirit-beasts (bosses): each gives up a power when it falls
+  quillking: {
+    name: 'The Great Quillback', sprite: 'quillking', dirs: 'side', hp: 190, dmg: 10, speed: 2.2, r: 0.8, xp: 40, w: 56, h: 40, boss: true,
+    ai: 'boss', aggro: 7, kb: 0.15, power: 'quillBurst',
+    types: { slash: 0.6, pierce: 0.6, blunt: 1.6 }, elems: { fire: 1.5, frost: 1, stone: 1.3, storm: 1 },
+    drops: [['quill', 1], ['quill', 1], ['quill', 1], ['quill', 1], ['quill', 1], ['quill', 1], ['hide', 1], ['hide', 1]],
+  },
+  thunderhide: {
+    name: 'Old Thunderhide', sprite: 'thunderhide', dirs: 'side', hp: 330, dmg: 13, speed: 2.4, r: 1.2, xp: 70, w: 72, h: 52, boss: true,
+    ai: 'boss', aggro: 8, kb: 0.05, power: 'thunderStomp', light: [0.6, 0.9, 1.0, 4.5],
+    types: { slash: 0.8, pierce: 1.25, blunt: 0.8 }, elems: { fire: 1.4, frost: 1, stone: 0.7, storm: 0.3 },
+    drops: [['oxBone', 1], ['thunderHorn', 1], ['hide', 1], ['hide', 1]],
+  },
   cindermaw: {
     name: 'Cindermaw, the Ashen Hound', sprite: 'cindermaw', dirs: 'side', hp: 420, dmg: 14, speed: 3.2, r: 1.1, xp: 100, w: 60, h: 42, boss: true,
-    ai: 'boss', aggro: 30, kb: 0.05, light: [1.0, 0.45, 0.15, 6],
+    ai: 'boss', aggro: 30, kb: 0.05, power: 'fangRush', light: [1.0, 0.45, 0.15, 6],
     types: { slash: 1, pierce: 0.85, blunt: 1 }, elems: { fire: 0, frost: 1.8, stone: 1, storm: 1.2 },
     drops: [['cinderHeart', 1], ['fang', 1], ['fang', 1], ['hide', 1]],
   },
 };
 
-// Mega Man / Brave Fencer style powers taken from bosses
+// Mega Man style powers, each taken from a fallen spirit-beast. Uses Spirit (SP).
 export const POWERS = [
-  { id: 'fangRush', name: 'Fang Rush', from: 'Cindermaw', desc: 'A blazing dash. Breaks bone-fused walls and burns what it passes.' },
-  { id: 'lock1', name: '???', from: 'The Hollow Choir', locked: true, desc: 'Sleeps beneath the drowned chapel.' },
-  { id: 'lock2', name: '???', from: 'Brine Matron', locked: true, desc: 'Waits where the tide forgets.' },
-  { id: 'lock3', name: '???', from: 'The Quill-Eater', locked: true, desc: 'Hunts those who write the world.' },
+  { id: 'quillBurst', name: 'Quill Burst', from: 'The Great Quillback', sp: 30, desc: 'Bristle and loose a ring of quills in every direction.' },
+  { id: 'thunderStomp', name: 'Thunder Stomp', from: 'Old Thunderhide', sp: 40, desc: 'A stomp that shakes the earth: stuns foes and shatters boulders.' },
+  { id: 'fangRush', name: 'Fang Rush', from: 'Cindermaw', sp: 25, desc: 'A blazing dash. Breaks bone-fused walls and burns what it passes.' },
+  { id: 'lock1', name: '???', from: 'The Drowned Heron', locked: true, desc: 'Waits where the river forgets its banks.' },
+  { id: 'lock2', name: '???', from: 'The Quill-Eater', locked: true, desc: 'Hunts those who write the world.' },
 ];
+
+// context labels for the main button when standing next to something
+export const LABELS = { node: 'Gather', chest: 'Open', npc: 'Talk', campfire: 'Rest', sign: 'Read', tome: 'Read', forge: 'Carve', cage: 'Free', crack: 'Look', boulder: 'Look' };

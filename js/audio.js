@@ -46,6 +46,8 @@ export class Sound {
     const t = this.ctx.currentTime;
     switch (name) {
       case 'swing': this.noise(t, 0.14, 0.35 * v, 'bandpass', 2600, 500, 1.5); break;
+      case 'twang': this.osc('triangle', 220, 140, t, 0.18, 0.22); this.noise(t, 0.08, 0.3, 'bandpass', 3000, 1200, 2); break;
+      case 'twangBig': this.osc('triangle', 180, 90, t, 0.3, 0.3); this.osc('sine', 880, 1760, t, 0.15, 0.08); this.noise(t, 0.2, 0.4, 'bandpass', 2400, 600, 1.5); break;
       case 'heavy': this.noise(t, 0.22, 0.45 * v, 'bandpass', 1200, 200, 1.2); break;
       case 'hit': this.osc('square', 180, 55, t, 0.12, 0.25 * v); this.noise(t, 0.06, 0.4 * v, 'highpass', 3000, 3000); break;
       case 'weak': this.osc('square', 260, 70, t, 0.16, 0.3); this.noise(t, 0.08, 0.5, 'highpass', 4000, 4000); this.osc('sine', 1760, 1760, t + 0.03, 0.15, 0.12); break;
