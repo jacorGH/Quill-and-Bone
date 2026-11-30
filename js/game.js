@@ -188,7 +188,7 @@ export class Game {
     if (r.bonus) for (const [k, n] of Object.entries(r.bonus)) this.give(k, n);
     this.sound.sfx('craft');
     if (r.id === 'boneBow') { this.state.equipped = 'boneBow'; this.ui.toast('Flint strings the Thunderhide Bow and hands you a bundle of quills. Equipped!', 'w_boneBow'); }
-    else this.ui.toast(`Carved ${WEAPONS[r.id].name}! Equip it from the Ring ◈ → Weapons.`, 'w_' + r.id);
+    else this.ui.toast(`Carved ${WEAPONS[r.id].name}! Equip it from the Weapons ring.`, 'w_' + r.id);
     this.fx.sparkle(this.hero.x, this.hero.y + 0.5, this.hero.z, [1, 0.7, 0.3]);
     this.save();
   }
@@ -347,6 +347,13 @@ export class Game {
     return this.world.music;
   }
   totalCaches() { return TOTAL_CACHES; }
+  // stick is in screen terms (up = away from camera); turn it into a ground direction for the current camera yaw
+  stickWorld() {
+    const inp = this.input, y = this.R.cam.yaw || 0, c = Math.cos(y), s = Math.sin(y);
+    return [inp.mx * c + inp.mz * s, -inp.mx * s + inp.mz * c];
+  }
+  // cinematic swing: the camera swings by `a` radians and eases home
+  camSwing(a) { if (this.settings.sway === false) return; this.camKick = a; }
   regionName(id) { return REGIONS[id]?.name || id; }
 
   enemyMelee(e, range, arc, dmg) {
@@ -590,7 +597,7 @@ export class Game {
       const ac = this.world.arena.comp; for (const c of this.companions) { c.x = ac.x + rand(-1.2, 1.2); c.z = ac.z; c.y = this.world.groundAt(c.x, c.z); }
       this.ui.banner('Cindermaw', 'the Ashen Hound');
     } else this.ui.banner(b.def.name, 'Spirit-beast');
-    this.sound.sfx('roar'); this.musicHold = null; this.sound.play('boss'); this.shake = 0.6;
+    this.sound.sfx('roar'); this.musicHold = null; this.sound.play('boss'); this.camSwing(0.32); this.shake = 0.6;
     this.ui.bossBar(b.name);
   }
   endBoss(b) {
@@ -603,7 +610,7 @@ export class Game {
     this.activeBoss = null; this.world.gateClosed = false;
     this.ui.bossBar(null); this.shake = 1; this.hitstop = 0.4; this.R.post.flash = [1, 0.9, 0.7, 0.8];
     for (let i = 0; i < 4; i++) setTimeout(() => this.fx.explosion(b.x + rand(-1.5, 1.5), b.y, b.z + rand(-0.5, 0.5), b.type === 'thunderhide' ? 'storm' : b.type === 'cindermaw' ? 'fire' : 'stone', 1.6), i * 220);
-    this.sound.sfx('boom'); this.musicHold = { track: 'victory', until: this.time + 9 };
+    this.sound.sfx('boom'); this.musicHold = { track: 'victory', until: this.time + 9 }; this.camSwing(-0.22);
     const pw = POWERS.find((p) => p.id === b.def.power);
     setTimeout(() => {
       this.sound.sfx('power');
@@ -611,7 +618,7 @@ export class Game {
       this.state.power = pw.id;
       const Q = (t) => ({ who: 'Quill', icon: 'portrait_quill', text: t }), N = (t) => ({ who: '', text: t });
       const lines = {
-        quillking: [N('The Great Quillback curls into itself and goes still. Its spirit brushes past you — and your skin prickles with a thousand quills.'), Q('Thank you, Grandfather Porcupine. I’ll waste nothing you gave.'), N('Quill Burst is yours. Tap ⚡ to loose it. Swap powers any time in the Ring ◈ → Powers.')],
+        quillking: [N('The Great Quillback curls into itself and goes still. Its spirit brushes past you — and your skin prickles with a thousand quills.'), Q('Thank you, Grandfather Porcupine. I’ll waste nothing you gave.'), N('Quill Burst is yours. Tap the glowing power button to loose it. Swap powers any time in the Powers ring.')],
         thunderhide: [N('Old Thunderhide sinks to its knees. The storm leaves its eyes, and they are only tired now.'), Q('Rest, Old One. Your bone will be my bow. I’ll carry you with me.'), N('Thunder Stomp is yours — it can shatter the boulders sealing the old stair.'), N('Take the Thunderhide Bone and Horn to Flint at Ember Creek. He can carve your bow.')],
         stormEagle: [N('The Storm Eagle folds its wings and settles on the old nest. The blue fire in it dims to a gentle glow, then lifts away on the wind.'), Q('Fly free, grandmother of storms. I\u2019ll call you only when I need you.'), N('Storm Call is yours: lightning strikes every foe around you. The Storm Plume it left could fletch a fine bow \u2014 ask Flint.')],
         cindermaw: [N('Cindermaw crumbles into a drift of glowing cinders. A blazing mote leaps into your chest.'), Q('It’s… in me. I can feel the rush.'), N('Fang Rush is yours. Try it on the fused wall on the east side of the cliff houses.')],
@@ -678,7 +685,7 @@ export class Game {
         if (s.formulas[id]) return ui.dialog([it.kind === 'wall' ? 'You’ve already copied the Old Ones’ carving.' : 'You’ve already learned what this painted hide teaches.']);
         s.formulas[id] = { lvl: 1, xp: 0 }; this.sound.sfx('open');
         const F = FORMULAS[id];
-        return ui.dialog([it.kind === 'wall' ? 'Pictures carved into the cliff wall by the Old Ones. You trace them with your fingers…' : 'An old painted hide, stretched on a frame. Its pictures show a medicine recipe…', `Learned ${F.name}! (${Object.keys(F.cost).map((k) => ITEMS[k].name).join(' + ')}) — ${F.desc}`, 'Set it as your quick formula from the Ring ◈ → Alchemy.']);
+        return ui.dialog([it.kind === 'wall' ? 'Pictures carved into the cliff wall by the Old Ones. You trace them with your fingers…' : 'An old painted hide, stretched on a frame. Its pictures show a medicine recipe…', `Learned ${F.name}! (${Object.keys(F.cost).map((k) => ITEMS[k].name).join(' + ')}) — ${F.desc}`, 'Set it as your quick formula in the Alchemy ring.']);
       }
       case 'chest': {
         if (s.chests[it.id]) return;
@@ -836,7 +843,7 @@ export class Game {
     if (ui.modal && !ringLive) { inp.endFrame(); return; }
     if (this.transit) {
       this.transit.t += dt; this.R.post.fade = Math.max(0, 1 - this.transit.t / 0.28);
-      if (this.transit.t >= 0.28 && !this.transit.loaded) { this.transit.loaded = true; const e = this.transit.e; this.loadRegion(e.to, e.at); this.R.cam.x = this.hero.x; this.R.cam.z = this.hero.z; this.R.cam.y = this.hero.y; this.save(); }
+      if (this.transit.t >= 0.28 && !this.transit.loaded) { this.transit.loaded = true; const e = this.transit.e; this.loadRegion(e.to, e.at); this.R.cam.x = this.hero.x; this.R.cam.z = this.hero.z; this.R.cam.y = this.hero.y; this.camSwing((Math.random() < 0.5 ? -1 : 1) * 0.2); this.save(); }
       if (this.transit.t >= 0.32) this.transit = null;
       inp.endFrame(); return;
     }
@@ -920,6 +927,13 @@ export class Game {
     if (b) { tx = lerp(tx, b.x, 0.3); tz = lerp(tz, b.z, 0.3); }
     const k = Math.min(1, dt * 4.5);
     const W = this.world.W, H = this.world.H;
+    // ---- yaw: base view (0 now; 90-degree steps later) + gentle sway with movement + cinematic swings
+    const swayOn = this.settings.sway !== false;
+    const sx = swayOn && !b && !this.ui.modal ? this.input.mx : 0;
+    this.camSway = (this.camSway || 0) + (-sx * 0.1 - (this.camSway || 0)) * Math.min(1, dt * 0.6);
+    this.camKick = (this.camKick || 0) * Math.exp(-dt * 0.9);
+    c.yaw = (this.camBase || 0) + this.camSway + this.camKick + (b && swayOn ? Math.sin(this.time * 0.25) * 0.06 : 0);
+    if (Math.abs(c.yaw - (this.dirYaw ?? 0)) > 0.04) { this.dirYaw = c.yaw; for (const e of [...this.party, ...this.enemies, ...this.npcs]) if (e.fx !== undefined) e.face(e.fx, e.fz); }
     const tall = Math.max(0, Math.min(1, (innerHeight / innerWidth - 0.9) / 1.1)); // portrait screens see further up/down the map
     c.x += (clamp(tx, 7 - tall * 2.5, W - 7 + tall * 2.5) - c.x) * k; c.z += (clamp(tz, 3 + tall * 2.5, H - 3.5 - tall * 4.5) - c.z) * k; c.y += (h.y - c.y) * Math.min(1, dt * 3);
     c.dist = lerp(c.dist, (b ? 16.5 : 14) - (this.camPunch || 0), Math.min(1, dt * (this.camPunch > 0 ? 10 : 2)));

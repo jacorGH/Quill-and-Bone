@@ -70,11 +70,11 @@ void main(){
 
 const SPR_VS = `#version 300 es
 layout(location=0) in vec3 aBase; layout(location=1) in vec2 aOff; layout(location=2) in vec2 aUV; layout(location=3) in vec4 aCol; layout(location=4) in vec4 aPar;
-uniform mat4 uVP; uniform mat4 uLightVP; uniform vec3 uUp; uniform float uShadowPass; uniform vec3 uCam;
+uniform mat4 uVP; uniform mat4 uLightVP; uniform vec3 uUp; uniform vec3 uRight; uniform float uShadowPass; uniform vec3 uCam;
 out vec3 vPos; out vec2 vUV; out vec4 vCol; out vec4 vPar; out vec4 vLight;
 void main(){
   vec3 up = aPar.y > 0.5 ? vec3(0.0, 0.0, -1.0) : uUp;
-  vec3 p = aBase + vec3(1.0, 0.0, 0.0) * aOff.x + up * aOff.y;
+  vec3 p = aBase + (aPar.y > 0.5 ? vec3(1.0, 0.0, 0.0) : uRight) * aOff.x + up * aOff.y;
   if (aPar.y > 0.5) p.y += 0.02;
   vPos = p; vUV = aUV; vCol = aCol; vPar = aPar;
   vLight = uLightVP * vec4(p + vec3(0.0, 0.0, 0.08), 1.0);
@@ -89,7 +89,9 @@ void main(){
 }`;
 const SPR_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uTex; uniform int uMode; uniform float uShadowPass; uniform vec4 uOcc;
+uniform sampler2D uTex; uniform int uMode; uniform float uShadowPass; uniform vec4 uOcc; uniform vec4 uOccW;
+float bayer2(vec2 q) { return q.x * 2.0 + 3.0 * q.y - 4.0 * q.x * q.y; }
+float bayer4(vec2 p) { vec2 q = mod(p, 2.0), r = floor(mod(p, 4.0) / 2.0); return (bayer2(q) * 4.0 + bayer2(r) + 0.5) / 16.0; }
 ${LIGHT_GLSL}
 in vec3 vPos; in vec2 vUV; in vec4 vCol; in vec4 vPar; in vec4 vLight;
 out vec4 o;
@@ -98,9 +100,10 @@ void main(){
   if (uShadowPass > 0.5) { if (t.a < 0.5) discard; o = vec4(1.0); return; }
   if (uMode == 0 && t.a < 0.5) discard;
   // HD-2D see-through: scenery standing between the camera and the hero is dithered away
-  if (uOcc.w > 0.5 && vPos.z > uOcc.z + 0.35) {
-    float dd = length((gl_FragCoord.xy - uOcc.xy) / uOcc.w);
-    if (dd < 1.0) { float m = mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y) * 2.0, 3.0); if (m < (dd < 0.7 ? 2.0 : 1.0)) discard; }
+  if (uOcc.w > 0.5 && dot(vPos.xz - uOccW.xy, uOccW.zw) > 0.35) {
+    vec2 dv = (gl_FragCoord.xy - uOcc.xy) / uOcc.w; dv.y *= 0.85;
+    float dd = length(dv);
+    if (dd < 1.0 && bayer4(floor(gl_FragCoord.xy)) < 0.86 * (1.0 - smoothstep(0.5, 1.0, dd))) discard;
   }
   vec3 c = t.rgb;
   if (vPar.z < 0.5) {
@@ -216,7 +219,7 @@ export class Renderer {
     this.cut = new SpriteBatch(gl, 4000); this.alpha = new SpriteBatch(gl, 800); this.add = new SpriteBatch(gl, 3000);
     this.post = { fade: 1, flash: [1, 1, 1, 0], tint: [1, 1, 1], sat: 1.08 };
     this.env = { amb: [0.5, 0.48, 0.55], sun: [1.1, 0.9, 0.7], fog: [0.6, 0.55, 0.58] };
-    this.cam = { x: 18, y: 0, z: 50, dist: 14, pitch: 0.68, fov: 0.6 };
+    this.cam = { x: 18, y: 0, z: 50, dist: 14, pitch: 0.68, fov: 0.6, yaw: 0 };
     this.resize();
   }
   setAtlases(tileCanvas, spriteCanvas) { const gl = this.gl; this.tileTex = textureFromCanvas(gl, tileCanvas); this.sprTex = textureFromCanvas(gl, spriteCanvas); }
@@ -260,10 +263,15 @@ export class Renderer {
     const c = this.cam, aspect = this.w / this.h;
     let fovy = c.fov; if (aspect < 1) fovy = 2 * Math.atan(Math.tan(c.fov / 2) * Math.min(1.75, 1 / aspect) * 0.95);
     this.fovy = fovy;
-    const ey = c.y + Math.sin(c.pitch) * c.dist, ez = c.z + Math.cos(c.pitch) * c.dist;
-    this.eye = [c.x, ey, ez];
+    // orbit: yaw turns the camera round the target (0 = looking north). Sprites face the camera, so any yaw works.
+    const yaw = c.yaw || 0, sY = Math.sin(yaw), cY = Math.cos(yaw), hd = Math.cos(c.pitch) * c.dist;
+    const ex = c.x + sY * hd, ey = c.y + Math.sin(c.pitch) * c.dist, ez = c.z + cY * hd;
+    this.eye = [ex, ey, ez];
+    this.toCam = [sY, cY];                       // ground direction pointing at the camera
+    this.right = [cY, 0, -sY];                   // screen-right on the ground plane
+    this.up = norm([-0.5 * sY, 1, -0.5 * cY]);   // upright sprites lean back, away from the camera
     this.near = 2; this.far = 80;
-    this.view = lookAt(c.x, ey, ez, c.x, c.y, c.z);
+    this.view = lookAt(ex, ey, ez, c.x, c.y, c.z);
     this.proj = perspective(fovy, aspect, this.near, this.far);
     this.vp = mul(this.proj, this.view);
     // light matrix with texel snapping
@@ -297,7 +305,7 @@ export class Renderer {
     const gl = this.gl; this.time = time;
     this.resize(); this.matrices();
     this.cut.upload(); this.alpha.upload(); this.add.upload();
-    if (this.focus) { const p = project(this.vp, this.focus[0], this.focus[1] + 0.9, this.focus[2]); this.occ = [p[0] * this.w, (1 - p[1]) * this.h, this.focus[2], this.h * 0.16]; } else this.occ = null;
+    if (this.focus) { const p = project(this.vp, this.focus[0], this.focus[1] + 0.9, this.focus[2]); this.occ = [p[0] * this.w, (1 - p[1]) * this.h, this.focus[2], Math.min(this.w, this.h * 1.4) * 0.23]; } else this.occ = null;
     gl.disable(gl.CULL_FACE);
     // shadow pass
     if (this.quality.shadows) {
@@ -306,7 +314,7 @@ export class Renderer {
       gl.useProgram(this.depthP.p); gl.uniformMatrix4fv(this.depthP.u.uVP, false, this.lightVP);
       gl.bindVertexArray(this.wvao); gl.drawElements(gl.TRIANGLES, this.wcount, gl.UNSIGNED_INT, 0);
       gl.useProgram(this.spr.p); this.setCommon(this.spr, false, true);
-      gl.uniformMatrix4fv(this.spr.u.uVP, false, this.lightVP); gl.uniform1f(this.spr.u.uShadowPass, 1); gl.uniform3fv(this.spr.u.uUp, UP); gl.uniform1i(this.spr.u.uMode, 0);
+      gl.uniformMatrix4fv(this.spr.u.uVP, false, this.lightVP); gl.uniform1f(this.spr.u.uShadowPass, 1); gl.uniform3fv(this.spr.u.uUp, this.up); gl.uniform3fv(this.spr.u.uRight, this.right); gl.uniform1i(this.spr.u.uMode, 0);
       gl.uniform1f(this.spr.u.uShadowOn, 0); gl.uniform4fv(this.spr.u.uOcc, [0, 0, 0, 0]);
       this.stat?.draw(); this.cut.draw();
     }
@@ -317,9 +325,11 @@ export class Renderer {
     gl.useProgram(this.world.p); this.setCommon(this.world, true);
     gl.bindVertexArray(this.wvao); gl.drawElements(gl.TRIANGLES, this.wcount, gl.UNSIGNED_INT, 0);
     gl.depthFunc(gl.LEQUAL);
-    gl.useProgram(this.spr.p); this.setCommon(this.spr, false); gl.uniform1f(this.spr.u.uShadowPass, 0); gl.uniform3fv(this.spr.u.uUp, UP);
+    gl.useProgram(this.spr.p); this.setCommon(this.spr, false); gl.uniform1f(this.spr.u.uShadowPass, 0); gl.uniform3fv(this.spr.u.uUp, this.up); gl.uniform3fv(this.spr.u.uRight, this.right);
     gl.uniform1i(this.spr.u.uMode, 0);
-    gl.uniform4fv(this.spr.u.uOcc, this.occ ? [this.occ[0], this.occ[1], this.occ[2], this.occ[3]] : [0, 0, 0, 0]); this.stat?.draw();
+    gl.uniform4fv(this.spr.u.uOcc, this.occ ? [this.occ[0], this.occ[1], this.occ[2], this.occ[3]] : [0, 0, 0, 0]);
+    if (this.focus) gl.uniform4fv(this.spr.u.uOccW, [this.focus[0], this.focus[2], this.toCam[0], this.toCam[1]]);
+    this.stat?.draw();
     gl.uniform4fv(this.spr.u.uOcc, [0, 0, 0, 0]); this.cut.draw();
     gl.enable(gl.BLEND); gl.depthMask(false);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1i(this.spr.u.uMode, 1); this.alpha.draw();
@@ -347,5 +357,4 @@ export class Renderer {
     });
   }
 }
-const UP = norm([0, 1, -0.5]); // lean sprites back toward the camera's view plane (less foreshortening)
 function norm(v) { const l = Math.hypot(...v); return v.map((x) => x / l); }

@@ -45,6 +45,12 @@ Each region has its own fire to rest at. Plants you've gathered stay gathered un
 11. **Storm Aerie.** **The Storm Eagle** swoops, calls down lightning and fires feather volleys. After each swoop she has to land, and that's your melee window. She gives you **Storm Call** (lightning on every nearby foe), and her plume lets Flint carve the **Storm Bow**, which shoots three quills at once.
 12. The slice ends when you have all four powers and have opened the alcove chest.
 
+## New in v0.5.1
+- **Camera sway:** the camera drifts a few degrees as you move sideways, swings in when you enter a region or a spirit-beast fight, and swings out when it falls. You can turn it off in Options, under the feather.
+- **Ready for a turning camera:** the camera now orbits with a yaw angle. Sprites face it, the stick moves relative to it, the cutaway works from any side, and characters pick the right front, back or side view. Setting `game.camBase = Math.PI / 2` already gives a working 90° view. It isn't exposed to players yet.
+- **No system symbols:** every arrow, ✕, ◈, ⚡, ▶ and quest or options glyph in the HUD is now a painted icon: flint arrowheads, crossed bones, a fringed medicine bag for the menu, and a hand drum, rattle, sun, moon, ripple, feather, tome and lodge for Options. The floating grey arrow beside Quill is gone; the minimap and objective line guide you instead.
+- **Easier to see in the trees:** the see-through circle around Quill is about 1.5× larger and fades smoothly at the edge.
+
 ## New in v0.5
 - **Run:** tap **Run** to sprint at 1.6× speed. The ring around the button (and a small wheel beside Quill) is your stamina. Sprinting ends when you tap Run again, stop moving, strike or dash. Run dry and you're *Winded* until the wheel refills a third of the way. Keyboard **R**, gamepad **LB / L3**. Companions speed up to keep pace.
 - **Open edges:** every region now carries on past its playable edge. Roads and rivers run out of sight, and wooded hills rise behind the tree line, so there's no empty sky at the borders. Exits show a road sign (▲ The Ashwood) as you approach.

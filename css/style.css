@@ -208,9 +208,19 @@ body.playing #mapbox { opacity: 1; }
               conic-gradient(#9ee07a var(--sta), rgba(255,255,255,.12) 0) border-box;
   border: 3px solid transparent; }
 #btnR.on { box-shadow: 0 0 12px rgba(160,230,120,.6); color: #d8ffc0; }
-#btnR.on span::after { content: ' \00BB'; }
 #btnR.winded { background: radial-gradient(circle at 40% 35%, rgba(60,46,70,.92), rgba(22,15,26,.92)) padding-box, conic-gradient(#d87a4a var(--sta), rgba(255,255,255,.12) 0) border-box; color: #e8b090; }
 @media (max-height: 520px) and (orientation: landscape) { #btnR { right: 170px; bottom: 0; } }
 
 #ringAction2 { display: none; margin: 8px 0 0 8px; padding: 7px 14px; border-radius: 3px; border: 1px solid rgba(240,200,120,.35); background: rgba(30,22,26,.85); font-size: 12px; letter-spacing: .08em; color: #d8c8a8; }
 #ringAction.done { opacity: .6; border-color: rgba(240,200,120,.4); }
+
+/* painted glyph icons (replace system symbols) */
+img.gl { width: 22px; height: 22px; image-rendering: pixelated; pointer-events: none; display: block; margin: auto; }
+#btnMenu img.gl { width: 32px; height: 32px; }
+#ringClose img.gl { width: 22px; height: 22px; }
+img.gl.left { transform: scaleX(-1); } img.gl.up { transform: rotate(-90deg); } img.gl.down { transform: rotate(90deg); }
+#ringCat button img.gl { width: 18px; height: 18px; }
+#dialog .next img.gl { width: 14px; height: 14px; }
+#objective b img { width: 14px; height: 14px; image-rendering: pixelated; vertical-align: -2px; margin-right: 4px; }
+.ritem img.done { position: absolute; left: -2px; top: -2px; width: 18px !important; height: 18px !important; }
+.ds img.gl { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; }

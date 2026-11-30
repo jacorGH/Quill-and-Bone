@@ -13,6 +13,12 @@ const TAU = Math.PI * 2;
 export class UI {
   constructor(g) {
     this.g = g;
+    const gl = (n, c = '') => `<img class="gl ${c}" src="${icons[n]}" alt="">`;
+    $('#btnMenu').innerHTML = gl('ui_pouch'); $('#ringClose').innerHTML = gl('ui_close');
+    $('#ringL').innerHTML = gl('ui_arrow', 'left'); $('#ringR').innerHTML = gl('ui_arrow');
+    $('#ringUp').innerHTML = gl('ui_arrow', 'up'); $('#ringDown').innerHTML = gl('ui_arrow', 'down');
+    $('#dialog .next').innerHTML = gl('ui_arrow', 'down'); $('#objective b').innerHTML = `<img src="${icons.feather}" alt="">`;
+    this.arrowImg = new Image(); this.arrowImg.src = icons.ui_arrow;
     this.ov = $('#overlay'); this.ctx = this.ov.getContext('2d');
     this.partyEl = $('#party'); this.toastsEl = $('#toasts');
     this.dialogEl = $('#dialog'); this.ringEl = $('#ring'); this.forgeEl = $('#forge');
@@ -172,16 +178,17 @@ export class UI {
     if (cat === 'Weapons') return s.weapons.map((id) => ({ id, icon: 'w_' + id, badge: s.imbues[id] || WEAPONS[id].innate ? img('el_' + (s.imbues[id] || WEAPONS[id].innate), 'px badgeimg') : WEAPONS[id].ranged ? '×' + (s.inv.quill || 0) : '', active: s.equipped === id }));
     if (cat === 'Alchemy') return Object.keys(s.formulas).map((id) => ({ id, icon: id, badge: 'Lv' + s.formulas[id].lvl, active: s.quick === id }));
     if (cat === 'Powers') return POWERS.map((p) => ({ id: p.id, icon: s.powers.includes(p.id) ? p.id : 'locked', locked: !s.powers.includes(p.id), active: s.power === p.id }));
-    if (cat === 'Quests') return this.questList().map((q) => ({ id: q.id, glyph: q.done ? '\u2713' : q.glyph, badge: q.badge || '', active: q.main, q }));
+    if (cat === 'Quests') return this.questList().map((q) => ({ id: q.id, icon: q.icon, done: q.done, badge: q.done ? 'done' : q.badge || '', active: q.main, q }));
     if (cat === 'Pouch') return Object.entries(s.inv).filter(([, n]) => n > 0).map(([id, n]) => ({ id, icon: id, badge: '×' + n }));
     return [
-      { id: 'music', glyph: '♫', badge: g.settings.music ? 'on' : 'off' },
-      { id: 'sfx', glyph: '♪', badge: g.settings.sfx ? 'on' : 'off' },
-      { id: 'quality', glyph: '◐', badge: g.settings.quality },
-      { id: 'ringLive', glyph: '\u23F8', badge: g.settings.ringLive ? 'live' : 'pause' },
-      { id: 'haptics', glyph: '\u2248', badge: g.settings.haptics !== false ? 'on' : 'off' },
-      { id: 'help', glyph: '?' },
-      { id: 'title', glyph: '⌂' },
+      { id: 'music', icon: 'ui_drum', badge: g.settings.music ? 'on' : 'off' },
+      { id: 'sfx', icon: 'ui_rattle', badge: g.settings.sfx ? 'on' : 'off' },
+      { id: 'quality', icon: 'ui_sun', badge: g.settings.quality },
+      { id: 'ringLive', icon: 'ui_moon', badge: g.settings.ringLive ? 'live' : 'pause' },
+      { id: 'sway', icon: 'feather', badge: g.settings.sway !== false ? 'on' : 'off' },
+      { id: 'haptics', icon: 'ui_ripple', badge: g.settings.haptics !== false ? 'on' : 'off' },
+      { id: 'help', icon: 'ui_tome' },
+      { id: 'title', icon: 'ui_lodge' },
     ];
   }
   buildRing(resetSel) {
@@ -192,7 +199,7 @@ export class UI {
     const box = $('#ringItems'); box.innerHTML = '';
     this.itemEls = items.map((it, i) => {
       const b = el('button', 'ritem' + (it.active ? ' active' : '') + (it.locked ? ' locked' : ''));
-      b.innerHTML = (it.icon ? img(it.icon) : `<span class="glyph">${it.glyph}</span>`) + (it.badge ? `<span class="badge">${it.badge}</span>` : '');
+      b.innerHTML = (it.icon ? img(it.icon) : `<span class="glyph">${it.glyph}</span>`) + (it.done ? img('ui_check', 'px done') : '') + (it.badge ? `<span class="badge">${it.badge}</span>` : '');
       b.onpointerdown = (e) => e.stopPropagation();
       b.onclick = (e) => {
         e.stopPropagation();
@@ -240,7 +247,7 @@ export class UI {
       name = `${f.name} <small>Lv${st.lvl}</small>`; desc = f.desc; extra = costHtml(f.cost, s.inv);
       // tapping the formula (or the main button) puts it on the flask button; casting is a separate, smaller button
       act.style.display = '';
-      if (s.quick === it.id) { act.textContent = 'On flask \u2713'; act.classList.add('done'); this.ringActionFn = () => { g.sound.sfx('ui'); this.toast(`${f.name} is already on your flask`, it.id); }; }
+      if (s.quick === it.id) { act.textContent = 'On flask'; act.classList.add('done'); this.ringActionFn = () => { g.sound.sfx('ui'); this.toast(`${f.name} is already on your flask`, it.id); }; }
       else { act.textContent = 'Set on flask'; this.ringActionFn = () => { s.quick = it.id; g.sound.sfx('craft'); this.toast(`${f.name} set on your flask`, it.id); this.buildRing(); }; }
       act2.style.display = 'inline-block'; act2.textContent = 'Cast now';
       this.ringAction2Fn = () => { this.closeRing(); g.castFormula(it.id); };
@@ -252,7 +259,7 @@ export class UI {
       const p = POWERS.find((q) => q.id === it.id), has = s.powers.includes(it.id);
       name = has ? p.name : '???';
       desc = has ? `${p.desc}<br><span class="dim">Gift of ${p.from} • ${p.sp} Spirit</span>` : `<span class="dim">Face ${p.from}.</span><br>${p.desc}`;
-      if (has && s.power !== it.id) { act.style.display = ''; act.textContent = 'Ready ⚡'; this.ringActionFn = () => { g.selectPower(it.id); this.toast(`${p.name} readied on ⚡`, p.id); this.buildRing(); }; }
+      if (has && s.power !== it.id) { act.style.display = ''; act.textContent = 'Ready power'; this.ringActionFn = () => { g.selectPower(it.id); this.toast(`${p.name} readied on your power button`, p.id); this.buildRing(); }; }
     } else if (cat === 'Quests') {
       name = it.q.name; desc = it.q.desc;
     } else if (cat === 'Pouch') {
@@ -262,9 +269,10 @@ export class UI {
         music: ['Music', 'Toggle the score.', () => { g.setSetting('music', !g.settings.music); this.buildRing(); }],
         sfx: ['Sound', 'Toggle sound effects.', () => { g.setSetting('sfx', !g.settings.sfx); this.buildRing(); }],
         quality: ['Graphics', 'High: full shadows, depth of field and bloom. Low: best battery life.', () => { const o = ['high', 'med', 'low']; g.setSetting('quality', o[(o.indexOf(g.settings.quality) + 1) % 3]); this.buildRing(); }],
+        sway: ['Camera sway', 'The camera drifts gently as you move and swings for big moments, so the diorama shows its depth. Turn it off for a fixed view.', () => { g.setSetting('sway', g.settings.sway === false); this.buildRing(); }],
         haptics: ['Vibration', 'Short buzzes on heavy hits, finishers and when you are struck (on phones that support it).', () => { g.setSetting('haptics', g.settings.haptics === false); this.buildRing(); g.vibrate(40); }],
         ringLive: ['Ring menu: pause or live', 'Pause: the world freezes while this ring is open (classic Mana/Evermore). Live: the world keeps moving \u2014 riskier, faster.', () => { g.setSetting('ringLive', !g.settings.ringLive); this.buildRing(); }],
-        help: ['How to play', 'Left thumb: move. Run: tap to sprint (uses the stamina ring; tap again, stop, strike or dash to end it). Strike/Shoot: attack (tap again as a swing ends for a 3-hit combo; hold to charge). Dash: dodge through foes \u2014 dodge at the last instant for a PERFECT dodge, and press Strike right after a dash for a Dash Strike. Flask: cast your quick formula (pick it in the Alchemy ring with Set on flask). ⚡: your readied beast power (uses Spirit). Tap anything nearby to use it. Open this ring with ◈ or a two-finger drag. Spin it with ◀ ▶ or a swipe, change rings with ▲ ▼, tap outside to close.', null],
+        help: ['How to play', 'Left thumb: move. Run: tap to sprint (uses the stamina ring; tap again, stop, strike or dash to end it). Strike/Shoot: attack (tap again as a swing ends for a 3-hit combo; hold to charge). Dash: dodge through foes \u2014 dodge at the last instant for a PERFECT dodge, and press Strike right after a dash for a Dash Strike. Flask: cast your quick formula (pick it in the Alchemy ring with Set on flask). The glowing power button: your readied beast power (uses Spirit). Tap anything nearby to use it. Open this ring with the pouch button or a two-finger drag. Spin it with the arrowheads or a swipe, change rings with the arrowheads above and below, tap outside to close.', null],
         title: ['Title screen', 'Return to the title. Progress is kept from your last rest.', () => { this.closeRing(); g.toTitle(); }],
       };
       const m = map[it.id]; name = m[0]; desc = m[1]; if (m[2]) { act.style.display = ''; act.textContent = it.id === 'title' ? 'Return' : 'Change'; this.ringActionFn = m[2]; }
@@ -279,12 +287,12 @@ export class UI {
     const fq = f.questFeathers || 0;
     const where = o.region ? `<br><span class="dim">${REGIONS[o.region].name}</span>` : '';
     return [
-      { id: 'main', main: true, glyph: '\u25C6', name: 'The Falling Ash', desc: `${o.text}.${where}<br><span class="dim">Powers ${s.powers.length}/4 \u2022 Bosses: Great Quillback, Old Thunderhide, Cindermaw, Storm Eagle</span>`, done: !o.region },
-      { id: 'quillking', glyph: '\u2735', name: 'The Great Quillback', desc: f.dead_quillking ? 'You calmed the Great Quillback in the Quill Den. Quill Burst is yours.' : 'Something enormous is rolling around the Quill Den, in the southwest of the Ashwood.', done: !!f.dead_quillking },
-      { id: 'feathers', glyph: '\u2766', name: 'Feathers for Tamarack', desc: fq === 2 ? 'Tamarack gave you his grandfather\u2019s Bear-Claw Necklace.' : fq === 1 ? `Bring 5 Hawk Feathers to Tamarack in Hornhill. (${Math.min(5, s.inv.feather || 0)}/5)` : 'Someone in Hornhill needs a sharp-eyed archer.', badge: fq === 1 ? `${Math.min(5, s.inv.feather || 0)}/5` : '', done: fq === 2 },
-      { id: 'caches', glyph: '\u2618', name: 'Buried Caches', desc: `Bone\u2019s nose finds what others buried. Walk the wilds with him and watch for golden sparkles. Found ${nC}/${g.totalCaches()}.`, badge: `${nC}/${g.totalCaches()}`, done: nC >= g.totalCaches() },
-      { id: 'ambush', glyph: '\u2694', name: 'Ambush Grounds', desc: `Some clearings are traps. Survive every wave for rich spoils and a Heart Root. Cleared ${nA}/2.`, badge: `${nA}/2`, done: nA >= 2 },
-      { id: 'hunt', glyph: '\u2726', name: 'Hunter\u2019s Tally', desc: `Foes felled: ${st.kills} \u2022 Champions: ${st.champions || 0} \u2022 Best combo: ${st.maxHits || 0} hits \u2022 Max HP bonus: +${s.bonusHp || 0}. Gold-ringed Champions often carry Heart Roots.` },
+      { id: 'main', main: true, icon: 'quill', name: 'The Falling Ash', desc: `${o.text}.${where}<br><span class="dim">Powers ${s.powers.length}/4 \u2022 Bosses: Great Quillback, Old Thunderhide, Cindermaw, Storm Eagle</span>`, done: !o.region },
+      { id: 'quillking', icon: 'quillBurst', name: 'The Great Quillback', desc: f.dead_quillking ? 'You calmed the Great Quillback in the Quill Den. Quill Burst is yours.' : 'Something enormous is rolling around the Quill Den, in the southwest of the Ashwood.', done: !!f.dead_quillking },
+      { id: 'feathers', icon: 'feather', name: 'Feathers for Tamarack', desc: fq === 2 ? 'Tamarack gave you his grandfather\u2019s Bear-Claw Necklace.' : fq === 1 ? `Bring 5 Hawk Feathers to Tamarack in Hornhill. (${Math.min(5, s.inv.feather || 0)}/5)` : 'Someone in Hornhill needs a sharp-eyed archer.', badge: fq === 1 ? `${Math.min(5, s.inv.feather || 0)}/5` : '', done: fq === 2 },
+      { id: 'caches', icon: 'paw', name: 'Buried Caches', desc: `Bone\u2019s nose finds what others buried. Walk the wilds with him and watch for golden sparkles. Found ${nC}/${g.totalCaches()}.`, badge: `${nC}/${g.totalCaches()}`, done: nC >= g.totalCaches() },
+      { id: 'ambush', icon: 'ui_stakes', name: 'Ambush Grounds', desc: `Some clearings are traps. Survive every wave for rich spoils and a Heart Root. Cleared ${nA}/2.`, badge: `${nA}/2`, done: nA >= 2 },
+      { id: 'hunt', icon: 'fang', name: 'Hunter\u2019s Tally', desc: `Foes felled: ${st.kills} \u2022 Champions: ${st.champions || 0} \u2022 Best combo: ${st.maxHits || 0} hits \u2022 Max HP bonus: +${s.bonusHp || 0}. Gold-ringed Champions often carry Heart Roots.` },
     ];
   }
 
@@ -325,13 +333,13 @@ export class UI {
     const t = g.objectiveTarget(); if (t) { const [px, py] = M(t.x, t.z), p = 1 + 0.25 * Math.sin(g.time * 5); ctx.save(); ctx.translate(px, py); ctx.rotate(Math.PI / 4); ctx.fillStyle = '#fff0a8'; ctx.strokeStyle = '#2a1e1a'; ctx.lineWidth = 1.2 * d; const r = 3.4 * d * p; ctx.fillRect(-r, -r, r * 2, r * 2); ctx.strokeRect(-r, -r, r * 2, r * 2); ctx.restore(); }
     for (const c of g.companions) dot(c.x, c.z, 2.4, c.kind === 'bone' ? '#d8c8a8' : '#a8e078', '#1b1422');
     // hero arrow
-    { const [px, py] = M(h.x, h.z), a = Math.atan2(h.fz, h.fx); ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(5 * d, 0); ctx.lineTo(-3.5 * d, 3.2 * d); ctx.lineTo(-2 * d, 0); ctx.lineTo(-3.5 * d, -3.2 * d); ctx.closePath(); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = '#1b1422'; ctx.lineWidth = 1.2 * d; ctx.stroke(); ctx.restore(); }
+    { const [px, py] = M(h.x, h.z), a = Math.atan2(h.fz, h.fx); ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(5 * d, 0); ctx.lineTo(-3.5 * d, 3.2 * d); ctx.lineTo(-2 * d, 0); ctx.lineTo(-3.5 * d, -3.2 * d); ctx.closePath(); ctx.fillStyle = '#f4d890'; ctx.fill(); ctx.strokeStyle = '#1b1422'; ctx.lineWidth = 1.2 * d; ctx.stroke(); ctx.restore(); }
     ctx.restore();
     if (big) { ctx.font = `bold ${11 * d}px Georgia`; ctx.textAlign = 'left'; ctx.fillStyle = '#f0d890'; ctx.fillText(w.name, 6 * d, 14 * d); }
   }
   updateObjective() {
     const o = this.g.objective(), t = this.g.objectiveTarget();
-    const txt = t && t.exit ? `${o.text} <span class="dim">\u2192 ${t.to}</span>` : o.text;
+    const txt = t && t.exit ? `${o.text} <span class="dim">by way of ${t.to}</span>` : o.text;
     if (txt !== this.objTxt) { const first = this.objTxt === undefined; this.objTxt = txt; this.objEl.innerHTML = txt; if (!first) { const b = this.objEl.parentElement; b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); } }
   }
 
@@ -347,7 +355,7 @@ export class UI {
       for (const t of TRADES) {
         const row = el('div', 'row');
         const gets = Object.entries(t.get).map(([k, n]) => `<span class="chip">${img(k)}\u00d7${n} ${ITEMS[k].name}</span>`).join(' ');
-        row.innerHTML = `<div class="ic">${img(Object.keys(t.get)[0])}</div><div class="mid"><div class="costs">${costHtml(t.give, s.inv)}</div><div class="ds">\u2192 ${gets}</div></div>`;
+        row.innerHTML = `<div class="ic">${img(Object.keys(t.get)[0])}</div><div class="mid"><div class="costs">${costHtml(t.give, s.inv)}</div><div class="ds"><img class="gl" src="${icons.ui_arrow}" alt="">${gets}</div></div>`;
         const b = el('button', 'act', 'Trade'); b.disabled = !g.has(t.give);
         b.onclick = () => { g.trade(t); this.buildForge(); };
         row.appendChild(b); body.appendChild(row);
@@ -431,10 +439,14 @@ export class UI {
     for (const ex of g.world.exits) {
       const cx = (ex.x0 + ex.x1) / 2, cz = (ex.z0 + ex.z1) / 2, dd = Math.hypot(cx - hero.x, cz - hero.z);
       if (dd > 9 || g.activeBoss) continue;
-      const W0 = g.world.W, H0 = g.world.H, arrow = cz < 1.5 ? '\u25B2' : cz > H0 - 1.5 ? '\u25BC' : cx < 1.5 ? '\u25C0' : '\u25B6';
+      const W0 = g.world.W, H0 = g.world.H;
       const lx = clamp(cx, 2.5, W0 - 2.5), lz = clamp(cz, 2.2, H0 - 1.2), [x, y] = P(lx, g.world.groundAt(lx, lz) + 1.4, lz);
       const al = clamp((9 - dd) / 3, 0, 1) * (g.ambush ? 0.35 : 1);
-      this.text(`${arrow} ${g.regionName(ex.to)}`, x, y, 13 * d, g.ambush ? '#c08070' : '#f4e2b0', al);
+      const name = g.regionName(ex.to); ctx.font = `bold ${13 * d}px Georgia, serif`; const tw = ctx.measureText(name).width;
+      this.text(name, x + 10 * d, y, 13 * d, g.ambush ? '#c08070' : '#f4e2b0', al);
+      // arrowhead points the way along the screen: project a step past the exit
+      const [qx, qy] = P(lx + (cx < 1.5 ? -1 : cx > W0 - 1.5 ? 1 : 0), g.world.groundAt(lx, lz) + 1.4, lz + (cz < 1.5 ? -1 : cz > H0 - 1.5 ? 1 : 0));
+      if (this.arrowImg.complete) { ctx.save(); ctx.globalAlpha = al; ctx.imageSmoothingEnabled = false; ctx.translate(x - tw / 2 - 4 * d, y - 4 * d); ctx.rotate(Math.atan2(qy - y, qx - x)); const s = 16 * d; ctx.drawImage(this.arrowImg, -s / 2, -s / 2, s, s); ctx.restore(); }
     }
     // stamina wheel beside Quill while it's not full
     if (hero.stam < hero.maxStam - 0.5 && !this.modal) {
@@ -447,16 +459,6 @@ export class UI {
       const a = Math.min(1, g.hitT / 0.4), pop = 1 + (g.hitPop || 0) * 0.35, x = W - 70 * d, y = H * 0.42;
       const col = g.hitCount >= 20 ? '#ff7a4a' : g.hitCount >= 10 ? '#ffd860' : '#f4ecd8';
       ctx.textAlign = 'right'; this.text(String(g.hitCount), x + 26 * d, y, 34 * d * pop, col, a); this.text('HITS', x + 26 * d, y + 16 * d, 11 * d, '#e8d8b0', a); ctx.textAlign = 'center';
-    }
-    // objective chevron round the hero, pointing the way (only when calm and far)
-    const ot = g.objectiveTarget();
-    if (ot && !this.modal && !g.inCombat && !g.activeBoss && Math.hypot(ot.x - hero.x, ot.z - hero.z) > 7) {
-      const ang = Math.atan2(ot.z - hero.z, ot.x - hero.x), [hx, hy] = P(hero.x, hero.y + 0.1, hero.z);
-      const [qx, qy] = P(hero.x + Math.cos(ang), hero.y + 0.1, hero.z + Math.sin(ang)); const sa = Math.atan2(qy - hy, qx - hx);
-      const r = 46 * d, px = hx + Math.cos(sa) * r, py = hy + Math.sin(sa) * r * 0.75;
-      ctx.save(); ctx.translate(px, py); ctx.rotate(sa); ctx.globalAlpha = 0.55 + 0.25 * Math.sin(g.time * 4);
-      ctx.beginPath(); ctx.moveTo(9 * d, 0); ctx.lineTo(-5 * d, 6 * d); ctx.lineTo(-2 * d, 0); ctx.lineTo(-5 * d, -6 * d); ctx.closePath();
-      ctx.fillStyle = ot.exit ? '#f0c060' : '#fff0a8'; ctx.fill(); ctx.lineWidth = 2 * d; ctx.strokeStyle = '#1b1422'; ctx.stroke(); ctx.restore(); ctx.globalAlpha = 1;
     }
     // elite names
     for (const e of g.enemies) if (e.elite && !e.dead && e.hpShow > 0) { const [x, y] = P(e.x, e.y + e.lift + (e.def.h / 13) * e.scale + 0.15, e.z); this.text(e.name, x, y - 6 * d, 10 * d, '#ffd860', 0.9); }

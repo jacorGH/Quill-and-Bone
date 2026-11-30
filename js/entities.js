@@ -21,8 +21,11 @@ export class Ent {
   face(dx, dz) {
     const l = Math.hypot(dx, dz); if (l < 1e-4) return;
     this.fx = dx / l; this.fz = dz / l;
-    this.dir = dirOf(this.fx, this.fz, this.sideOnly);
-    if (this.dir === 'side' || this.sideOnly) this.flip = this.fx < 0;
+    // pick the sprite view from the facing as seen by the camera (ready for a turning camera)
+    const yaw = this.g?.R?.cam?.yaw || 0, cs = Math.cos(yaw), sn = Math.sin(yaw);
+    const sx = this.fx * cs - this.fz * sn, sz = this.fx * sn + this.fz * cs;
+    this.dir = dirOf(sx, sz, this.sideOnly);
+    if (this.dir === 'side' || this.sideOnly) this.flip = sx < 0;
   }
   move(dx, dz) {
     const w = this.g.world, n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.15));
@@ -98,7 +101,7 @@ export class Hero extends Ent {
     this.sp = Math.min(this.maxSp, this.sp + dt * 5);
     const w = this.weapon;
     if (!this.act || this.act === 'charge') this.gauge = Math.min(1, this.gauge + dt * 1.15 * w.speed);
-    const mx = g.locked ? 0 : inp.mx, mz = g.locked ? 0 : inp.mz;
+    const [mx, mz] = g.locked ? [0, 0] : g.stickWorld();
     const moving = Math.hypot(mx, mz) > 0.1;
     if (this.act && !g.locked && inp.btn.dash.pressed && this.dashCd <= 0 && ['attack', 'shoot', 'charge', 'hurt', 'dstrike'].includes(this.act) && (this.act !== 'attack' || this.actT > 0.08)) { this.act = null; this.charge = 0; this.startDash(); }
     if (this.act) {
@@ -201,7 +204,7 @@ export class Hero extends Ent {
   // PERFECT dodge (slow-mo + full gauge + Spirit). Press Strike during/just after a dash for a Dash Strike.
   startDash() {
     const g = this.g, inp = g.input;
-    if (Math.hypot(inp.mx, inp.mz) > 0.1) this.face(inp.mx, inp.mz);
+    if (Math.hypot(inp.mx, inp.mz) > 0.1) this.face(...g.stickWorld());
     this.act = 'dash'; this.actT = 0; this.dashCd = 0.38; this.iframes = 0.34; this.perfectDone = false; this.dashQueued = false; this.ghostT = 0;
     this.lastDashEnd = -9; g.sound.sfx('dash');
   }
@@ -214,7 +217,7 @@ export class Hero extends Ent {
   }
   startRush() {
     const g = this.g, inp = g.input;
-    if (Math.hypot(inp.mx, inp.mz) > 0.1) this.face(inp.mx, inp.mz); else this.aimAssist(7);
+    if (Math.hypot(inp.mx, inp.mz) > 0.1) this.face(...g.stickWorld()); else this.aimAssist(7);
     this.act = 'rush'; this.actT = 0; this.iframes = 0.5; this.hitSet.clear(); g.sound.sfx('rush'); g.shake = 0.25;
   }
   updateAction(dt) {

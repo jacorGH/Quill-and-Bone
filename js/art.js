@@ -907,6 +907,27 @@ function buildIcons() {
   icon('locked', (b) => { b.sell(8, 8, 6.5, 6.5, '#2a2430'); b.rect(6, 6, 4, 6, '#4a4450'); b.rect(7, 4, 2, 3, '#4a4450'); b.set(8, 8, '#8a8490'); });
   icon('chest', (b) => { b.blit(chest(false), -1, 0); });
   icon('flask', (b) => { b.rect(6, 2, 4, 4, '#a8c8d8'); b.sell(8, 10, 5.5, 4.5, '#7a5ac8', 1.3, 0.7); b.rect(6, 1, 4, 1, '#6a4a2e'); b.set(6, 9, '#e0d0ff'); });
+  // ---- UI glyphs, painted to match the world (no system symbols/emoji anywhere in the HUD)
+  icon('ui_arrow', (b) => { // knapped flint arrowhead pointing right
+    for (let x = 0; x < 12; x++) { const hw = Math.max(0, Math.round((11 - x) * 0.45)); for (let y = -hw; y <= hw; y++) b.set(3 + x, 8 + y, (x + y) % 3 === 0 ? '#c8c0b8' : y < 0 ? '#9a9098' : '#6e6670'); }
+    b.rect(1, 7, 3, 3, '#7a5232'); b.set(0, 8, '#5a3a22'); b.set(4, 5, '#e8e0d8'); b.set(6, 6, '#e8e0d8');
+  });
+  icon('ui_pouch', (b) => { // fringed medicine bag on a strap: the ring menu
+    b.line(4, 1, 6, 5, '#5a3a22'); b.line(12, 1, 10, 5, '#5a3a22'); b.rect(4, 1, 9, 1, '#5a3a22');
+    b.brect(4, 5, 9, 7, '#b07a48', 1.2, 0.7); b.rect(4, 5, 9, 3, '#8a5a34'); b.rect(4, 8, 9, 1, '#5a3a22');
+    b.set(7, 9, '#e04a3a'); b.set(8, 10, '#4ab0c8'); b.set(9, 9, '#e04a3a'); b.set(8, 8, '#f4ecd8');
+    for (let x = 4; x < 13; x += 2) { b.set(x, 12, '#8a5a34'); b.set(x, 13, '#8a5a34'); b.set(x, 14, x % 4 === 0 ? '#f4ecd8' : '#8a5a34'); }
+  });
+  icon('ui_close', (b) => { for (let i = 0; i < 12; i++) { b.set(2 + i, 2 + i, '#e8dcc0'); b.set(3 + i, 2 + i, '#c8b898'); b.set(13 - i, 2 + i, '#e8dcc0'); b.set(14 - i, 2 + i, '#c8b898'); } b.rect(7, 7, 3, 3, '#b0303a'); });
+  icon('ui_drum', (b) => { b.sell(8, 8, 6, 6, '#7a5232'); b.sell(8, 8, 5, 5, '#e8d8b0', 1.1, 0.85); b.line(3, 8, 13, 8, '#b0303a'); b.line(8, 3, 8, 13, '#b0303a'); b.sell(8, 8, 1.5, 1.5, '#4ab0c8'); });
+  icon('ui_rattle', (b) => { b.sell(6, 6, 4, 4.2, '#c88a4a', 1.25, 0.7); for (const [x, y] of [[5, 5], [7, 7], [5, 8]]) b.set(x, y, '#f4ecd8'); b.line(9, 9, 14, 14, '#7a5232'); b.line(10, 9, 14, 13, '#5a3a22'); b.set(3, 3, '#e04a3a'); });
+  icon('ui_sun', (b) => { b.sell(8, 8, 3.8, 3.8, '#f0c060', 1.2, 0.8); for (let k = 0; k < 8; k++) { const an = (k / 8) * Math.PI * 2; b.set(Math.round(8 + Math.cos(an) * 6.5), Math.round(8 + Math.sin(an) * 6.5), '#e8a040'); b.set(Math.round(8 + Math.cos(an) * 5.5), Math.round(8 + Math.sin(an) * 5.5), '#f0c060'); } });
+  icon('ui_moon', (b) => { b.sell(8, 8, 5.5, 5.5, '#e8e0c8', 1.1, 0.8); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if (Math.hypot(x - 10.8, y - 6.2) < 4.6) b.clear(x, y); });
+  icon('ui_ripple', (b) => { for (const [r, c] of [[6, '#4ab0c8'], [4, '#8ad0e0'], [2, '#d8f0f8']]) for (let k = 0; k < 40; k++) { const an = (k / 40) * Math.PI * 2; b.set(Math.round(8 + Math.cos(an) * r), Math.round(8 + Math.sin(an) * r * 0.75), c); } });
+  icon('ui_lodge', (b) => { for (let y = 2; y < 14; y++) { const w = Math.round((y - 1) * 0.55); b.rect(8 - w, y, w * 2 + 1, 1, y === 9 ? '#b0303a' : y === 10 ? '#4ab0c8' : '#e8d8b0'); } b.rect(7, 11, 3, 3, '#3a2418'); b.line(6, 0, 8, 3, '#7a5232'); b.line(10, 0, 8, 3, '#7a5232'); });
+  icon('ui_tome', (b) => { b.rect(3, 3, 10, 11, '#c8a878'); b.rect(3, 3, 10, 1, '#7a5232'); b.rect(3, 13, 10, 1, '#7a5232'); for (let y = 5; y < 12; y += 2) b.rect(5, y, 6, 1, '#7a4a2a'); b.set(11, 5, '#b0303a'); });
+  icon('ui_stakes', (b) => { for (const x of [3, 7, 11]) { b.rect(x, 5, 2, 10, '#8a5a34'); b.set(x, 4, '#c8a878'); b.set(x + 1, 3, '#c8a878'); } b.rect(2, 9, 12, 1, '#5a3a22'); });
+  icon('ui_check', (b) => { b.line(3, 8, 6, 12, '#9ee07a'); b.line(4, 8, 7, 12, '#7ac05a'); b.line(6, 12, 13, 3, '#9ee07a'); b.line(7, 12, 13, 4, '#7ac05a'); });
   icon('paw', (b) => { b.sell(8, 10, 3.5, 3, '#e8dcc0'); for (const [x, y] of [[4, 6], [7, 4], [10, 4], [12, 7]]) b.sell(x, y, 1.6, 1.8, '#e8dcc0'); });
   icon('candle', (b) => { b.rect(6, 6, 4, 9, '#f4ecd8'); b.rect(6, 6, 1, 9, '#fff'); b.rect(7, 3, 2, 3, '#ff9a30'); b.set(7, 2, '#ffe070'); });
 }
