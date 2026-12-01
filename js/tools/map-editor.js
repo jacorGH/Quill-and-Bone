@@ -277,7 +277,7 @@ function place(x, z) {
 // ---------------------------------------------------------------- pointer input
 const ptrs = new Map(); let act = null, pinch = null, hover = null, areaDrag = null;
 cv.addEventListener('pointerdown', (e) => {
-  cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic or lost pointer */ } ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (!world) return;
   if (ptrs.size === 2 || e.button === 1 || e.button === 2) {
     if (act?.undoTaken && performance.now() - act.t0 < 250) { restore(undo.pop()); }
@@ -301,7 +301,7 @@ cv.addEventListener('pointermove', (e) => {
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   const d = devicePixelRatio || 1;
   if (pinch) {
-    const v = [...ptrs.values()], a = v[0], b = v[1] || v[0], nd = pinch.one ? 1 : Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    const v = [...ptrs.values()], a = v[0], b = v[1] || v[0], nd = pinch.one ? 1 : Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
     const zz = clamp(pinch.z * (nd / pinch.d), 2, 96), r = cv.getBoundingClientRect();
     const wx = ((pinch.cx - r.left) * d - pinch.ox) / pinch.z, wz = ((pinch.cy - r.top) * d - pinch.oy) / pinch.z;
     view.z = zz; view.ox = (cx - r.left) * d - wx * zz; view.oy = (cy - r.top) * d - wz * zz; draw(); return;
@@ -317,6 +317,8 @@ cv.addEventListener('pointermove', (e) => {
 });
 const up = (e) => {
   ptrs.delete(e.pointerId);
+  // one finger of a pinch lifted first: carry on as a pan with the finger that's left, from where the view is now
+  if (ptrs.size === 1 && pinch && !pinch.one) { const p = [...ptrs.values()][0]; pinch = { d: 1, cx: p.x, cy: p.y, z: view.z, ox: view.ox, oy: view.oy, one: true }; }
   if (ptrs.size === 0) {
     if (areaDrag) finishArea();
     if (act?.paint && tool === 'ground') renderDecor();
@@ -591,7 +593,7 @@ function loop3D(now) {
   requestAnimationFrame(loop3D);
 }
 const g3 = new Map(); let g3s = null;
-gl.addEventListener('pointerdown', (e) => { gl.setPointerCapture(e.pointerId); g3.set(e.pointerId, { x: e.clientX, y: e.clientY }); g3s = { ...orbit, pts: [...g3.values()].map((p) => ({ ...p })) }; });
+gl.addEventListener('pointerdown', (e) => { try { gl.setPointerCapture(e.pointerId); } catch { /* lost pointer */ } g3.set(e.pointerId, { x: e.clientX, y: e.clientY }); g3s = { ...orbit, pts: [...g3.values()].map((p) => ({ ...p })) }; });
 gl.addEventListener('pointermove', (e) => {
   if (!g3.has(e.pointerId)) return; g3.set(e.pointerId, { x: e.clientX, y: e.clientY }); const v = [...g3.values()];
   if (v.length === 1) { const a = g3s.pts[0]; orbit.yaw = g3s.yaw - (v[0].x - a.x) * 0.008; orbit.pitch = clamp(g3s.pitch + (v[0].y - a.y) * 0.005, 0.25, 1.35); }

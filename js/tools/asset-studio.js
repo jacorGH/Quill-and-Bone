@@ -106,7 +106,7 @@ const toPx = (e) => { const r = cv.getBoundingClientRect(), d = devicePixelRatio
 
 const ptrs = new Map(); let stroke = null, pinch = null;
 cv.addEventListener('pointerdown', (e) => {
-  cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic or lost pointer */ } ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (!cur) return;
   if (ptrs.size === 2) { // second finger: cancel a fresh stroke and pinch instead
     if (stroke && stroke.snap && performance.now() - stroke.t0 < 250) { cur.p = stroke.snap; H().u.pop(); draw(); }
