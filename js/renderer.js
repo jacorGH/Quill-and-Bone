@@ -44,7 +44,7 @@ in vec3 vPos; in vec3 vN; in vec2 vUV; in float vAO; in float vKind; in vec4 vLi
 out vec4 o;
 void main(){
   vec3 base = texture(uTex, vUV).rgb; vec3 n = normalize(vN);
-  bool water = vKind > 0.5 && vKind < 1.5, fall = vKind > 1.5 && vKind < 2.5;
+  bool water = vKind > 0.5 && vKind < 1.5, fall = vKind > 1.5 && vKind < 2.5, lava = vKind > 2.5;
   if (fall) { float st = fract(vPos.y * 1.3 + uTime * 2.4 + sin(vPos.x * 9.0) * 0.35); float st2 = fract(vPos.y * 2.7 + uTime * 3.1 + vPos.x * 3.0); base = mix(vec3(0.42, 0.68, 0.88), vec3(0.95, 1.0, 1.0), max(smoothstep(0.55, 0.95, st), smoothstep(0.8, 1.0, st2) * 0.7)); }
   float ao = vAO;
   if (water) {
@@ -58,6 +58,14 @@ void main(){
     float lap = 0.5 + 0.5 * sin(shore * 10.0 - uTime * 2.6 + vPos.x * 1.3 + vPos.z * 1.1);
     base = mix(base, vec3(0.95, 0.98, 1.0), smoothstep(0.8, 1.0, shore) * (0.2 + 0.45 * smoothstep(0.55, 0.95, lap)));
     n = normalize(vec3(sin(vPos.x * 5.0 + uTime) * 0.08, 1.0, cos(vPos.z * 4.0 + uTime * 1.3) * 0.08));
+  }
+  if (lava) { // molten rock: slow crawling crust over a glowing core, brightest where it meets the bank
+    float shore = clamp(vAO - 1.0, 0.0, 1.0); ao = 1.0;
+    float f1 = sin(vPos.x * 1.6 + uTime * 0.45 + sin(vPos.z * 1.3 + uTime * 0.3) * 1.5) * sin(vPos.z * 2.1 - uTime * 0.35);
+    float crust = smoothstep(0.15, 0.7, f1 * 0.5 + 0.5 + (texture(uTex, vUV).r - 0.5) * 0.6);
+    vec3 hot = mix(vec3(1.0, 0.85, 0.35), vec3(1.0, 0.42, 0.08), crust);
+    vec3 lc = mix(hot, vec3(0.22, 0.08, 0.06), crust * 0.75) + vec3(1.0, 0.5, 0.15) * shore * 0.35;
+    o = vec4(applyFog(lc * (1.05 + 0.15 * sin(uTime * 2.0 + vPos.x)), vPos), 1.0); return;
   }
   float sh = shadowAt(vLight);
   float ndl = max(dot(n, -uSunDir), 0.0);
@@ -82,7 +90,7 @@ void main(){
   // HD-2D layering: an upright sprite takes the depth of its foot (nudged toward the camera), so leaned
   // billboards never slice into each other. Nearer feet draw on top, like a painter's diorama.
   if (uShadowPass < 0.5 && aPar.y < 0.5) {
-    vec4 a = uVP * vec4(aBase + normalize(uCam - aBase) * 0.35, 1.0);
+    vec4 a = uVP * vec4(aBase + normalize(uCam - aBase) * 0.22, 1.0);
     if (a.w > 0.01) gl_Position.z = clamp(a.z / a.w, -1.0, 1.0) * gl_Position.w;
   }
   if (uShadowPass > 0.5 && (aPar.y > 0.5 || aPar.w > 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);

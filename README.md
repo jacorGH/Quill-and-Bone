@@ -45,6 +45,27 @@ Each region has its own fire to rest at. Plants you've gathered stay gathered un
 11. **Storm Aerie.** **The Storm Eagle** swoops, calls down lightning and fires feather volleys. After each swoop she has to land, and that's your melee window. She gives you **Storm Call** (lightning on every nearby foe), and her plume lets Flint carve the **Storm Bow**, which shoots three quills at once.
 12. The slice ends when you have all four powers and have opened the alcove chest.
 
+## Act II: The Quill-Eater (v0.7)
+After the four spirit-beasts, the story continues. Grandmother Juniper explains that the beasts were fleeing the **Quill-Eater**, a spirit-devourer the Old Ones sealed under Cinder Hollow. Three seals lock its door, and each is held by a guardian:
+
+| Region | Reached from | Guardian | Reward |
+|---|---|---|---|
+| **Reedwater Fen** | south of Ember Creek | Mossback, the Old Snapper | Reed Seal, **Shell Guard** power, Snapper Plate |
+| **The Barrow Hills** | west of the Ashwood | the Barrow King, whose tomb opens only when the three mound braziers are lit with fire | Bone Seal, Kingsbone |
+| **Frostcrown Pass** | north of the Storm Aerie | Frostmane, the great white wolf | Frost Seal, **Frost Howl** power, Frostfangs |
+| **The Ashen Maw** | the Old Ones' door in Cinder Hollow (needs all three seals) | **The Quill-Eater**, which fights with every beast's stolen moves | **Quill Storm** power, and the ending |
+
+- **Harder lands:** each Act II region has a danger tier. Enemies there have up to about 2.4× the health, hit up to about 1.9× harder, and give more XP.
+- **New creatures:** Bog Toads, Bogbacks, Fen Lights, Barrow Shades, Frost Wolves, Rime Hawks, Rime Wisps and Ash Hounds.
+- **New weapons** to carve at Flint's stump: Heronbeak Spear, Kingsbone Maul (innate stone) and Frostfang Blade (innate frost).
+- **More to find:** three new NPCs (Cattail, Old Moss and Larkspur), 3 more ambushes (5 total), 8 more buried caches (19 total), new chests with Heart Roots, and a camp in every region.
+- **New ground:** snow, walkable ice, fen mud and marsh, basalt, cinders, and glowing lava (impassable).
+- **New music:** fen, frost and Maw themes, plus a final-battle theme.
+- **Fixes:**
+  - Signposts now draw.
+  - The banners at the Cinder Hollow gate no longer poke through the wall, and props stand flush against walls.
+  - Every wall material gets a matching top.
+
 ## Build tools (v0.6)
 Open **`tools/`** on your GitHub Pages site (for example `https://<you>.github.io/<repo>/tools/`). Both tools work by touch on iPhone and by mouse and keyboard on a computer.
 

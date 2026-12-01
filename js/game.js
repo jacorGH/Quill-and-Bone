@@ -7,14 +7,15 @@ import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { FX } from './fx.js';
 import { UI } from './ui.js';
-import { Hero, Companion, NPC, Enemy, QuillKing, Thunderhide, Cindermaw, StormEagle, Projectile, Pickup } from './entities.js';
+import { Hero, Companion, NPC, Enemy, QuillKing, Thunderhide, Cindermaw, StormEagle, Mossback, BarrowKing, Frostmane, QuillEater, Projectile, Pickup } from './entities.js';
 import { ITEMS, FORMULAS, WEAPONS, IMBUES, POWERS, ELEMENTS, TRADES } from './data.js';
 import { clamp, rand, lerp } from './math.js';
 
 let SAVE_KEY = 'qab_save_v3'; const SET_KEY = 'qab_settings_v1';
 const CAMPS = { village: ['village', 25.5, 24.4], ashwood: ['ashwood', 40.5, 60.2], cliffs: ['cliffs', 22, 44.2], hornhill: ['hornhill', 30.5, 30.4], terraces: ['terraces', 10, 27.8] };
-const TOTAL_CACHES = 11;
-const BOSSES = { quillking: QuillKing, thunderhide: Thunderhide, cindermaw: Cindermaw, stormEagle: StormEagle };
+const TOTAL_CACHES = 19, TOTAL_AMBUSHES = 5;
+const BOSSES = { quillking: QuillKing, thunderhide: Thunderhide, cindermaw: Cindermaw, stormEagle: StormEagle, mossback: Mossback, barrowKing: BarrowKing, frostmane: Frostmane, quillEater: QuillEater };
+const SEALS = ['reedSeal', 'boneSeal', 'frostSeal'];
 
 export class Game {
   constructor(opts = {}) {
@@ -58,6 +59,7 @@ export class Game {
     s.region = def.id;
     if (f.crackBroken) w.breakCrack();
     if (f.boulderBroken) w.breakBoulder();
+    for (const d of w.doors) if (f['door_' + d.id]) w.openDoor(d.id);
     this.R.setWorldMesh(w.buildMesh());
     this.rebuildStatic();
     this.enemies = []; this.projectiles = []; this.pickups = []; this.npcs = []; this.interact = []; this.ghosts = []; this.floaters = [];
@@ -80,6 +82,7 @@ export class Game {
       this.interact.push(o);
     });
     this.exitGrace = 0.7;
+    for (const it of this.interact) if (it.type === 'brazier' && f['lit_' + it.id]) this.addBrazierLight(it);
     this.breakables = w.breakables.filter((b) => !w.blocked(Math.floor(b.x), Math.floor(b.z))).map((b) => ({ ...b, y: w.groundAt(b.x, b.z), dead: false }));
     this.caches = w.caches.filter((c) => !s.caches[c.id]).map((c) => ({ ...c, y: w.groundAt(c.x, c.z) }));
     this.spawnEnemies();
@@ -226,7 +229,7 @@ export class Game {
   }
   enemyNear(ent, r) { return this.enemies.some((e) => !e.dead && (!e.def.boss || e.active) && Math.hypot(e.x - ent.x, e.z - ent.z) < r); }
   meleeHit(a, range, arc, power, type, elem, hitSet, full, flat) {
-    if (a === this.hero) this.hitBreakables(a.x, a.z, range, a.fx, a.fz, arc);
+    if (a === this.hero) { this.hitBreakables(a.x, a.z, range, a.fx, a.fz, arc); this.lightBraziers(a.x + a.fx * range * 0.6, a.z + a.fz * range * 0.6, range * 0.6, elem); }
     for (const e of this.enemies) {
       if (e.dead || hitSet.has(e) || (e.def.boss && !e.active)) continue;
       const dx = e.x - a.x, dz = e.z - a.z, d = Math.hypot(dx, dz);
@@ -341,7 +344,14 @@ export class Game {
     if (!f.boulderBroken) return { text: 'Shatter the boulders on the old stair', region: 'ashwood', x: 36, z: 11.5 };
     if (!f.dead_cindermaw) return { text: 'Confront the source of the ash in Cinder Hollow', region: 'cliffs', x: 28, z: 10 };
     if (!f.dead_stormEagle) return { text: 'Calm the Storm Eagle above Hornhill', region: 'terraces', x: 25, z: 8 };
-    if (!s.chests.alcove) return f.crackBroken ? { text: 'Open the sealed chest in the Alcove', region: 'cliffs', x: 50, z: 26.5 } : { text: 'Break the fused wall in the Cliff Houses', region: 'cliffs', x: 44.5, z: 26.5 };
+    if (!s.chests.alcove && !f.sliceDone) return f.crackBroken ? { text: 'Open the sealed chest in the Alcove', region: 'cliffs', x: 50, z: 26.5 } : { text: 'Break the fused wall in the Cliff Houses', region: 'cliffs', x: 44.5, z: 26.5 };
+    if (!f.sliceDone) return { text: 'Return to Grandmother Juniper', region: 'village', x: 23.2, z: 20.2 };
+    if (!f.act2Told) return { text: 'Hear what Grandmother Juniper has learned', region: 'village', x: 23.2, z: 20.2 };
+    if (!s.inv.reedSeal) return { text: 'Find the Reed Seal in Reedwater Fen', region: 'fen', x: 30, z: 52 };
+    if (!s.inv.boneSeal) return f['door_barrow'] ? { text: 'Face the Barrow King in his tomb', region: 'barrows', x: 30, z: 10 } : { text: 'Light the three braziers of the Barrow Hills', region: 'barrows', x: 30, z: 26 };
+    if (!s.inv.frostSeal) return { text: 'Find the Frost Seal in Frostcrown Pass', region: 'frost', x: 28, z: 10 };
+    if (!f.door_oldOnes) return { text: 'Set the three seals in the Old Ones’ door', region: 'cliffs', x: 28, z: 2.5 };
+    if (!f.dead_quillEater) return { text: 'Descend into the Ashen Maw and face the Quill-Eater', region: 'maw', x: 25, z: 10 };
     return { text: 'Explore: find every cache, champion and secret', region: null };
   }
   // where to point: the objective itself, or the exit toward its region
@@ -352,12 +362,13 @@ export class Game {
     return ex ? { x: (ex.x0 + ex.x1) / 2, z: (ex.z0 + ex.z1) / 2, exit: true, to: REGIONS[hop].name, o } : null;
   }
   musicFor() {
-    if (this.activeBoss) return 'boss';
+    if (this.activeBoss) return this.activeBoss.type === 'quillEater' ? 'final' : 'boss';
     if (this.musicHold && this.time < this.musicHold.until) return this.musicHold.track;
     if (this.ambush || this.battleT > 0) return 'battle';
     return this.world.music;
   }
   totalCaches() { return TOTAL_CACHES; }
+  totalAmbushes() { return TOTAL_AMBUSHES; }
   // stick is in screen terms (up = away from camera); turn it into a ground direction for the current camera yaw
   stickWorld() {
     const inp = this.input, y = this.R.cam.yaw || 0, c = Math.cos(y), s = Math.sin(y);
@@ -392,7 +403,7 @@ export class Game {
       const tm = o.type ? d.types[o.type] ?? 1 : 1, em = o.elem && o.elem !== 'none' ? d.elems[o.elem] ?? 1 : 1;
       const mult = tm * em;
       if (mult === 0) { this.floater(t.x, y, t.z, 'IMMUNE', '#9a94a8', false); this.sound.sfx('resist'); fx.hitSpark(t.x, y - 0.4, t.z, o.elem); return; }
-      const n = Math.max(1, Math.round(amt * mult * rand(0.9, 1.1)));
+      const n = Math.max(1, Math.round(amt * mult * (t.armor ?? 1) * rand(0.9, 1.1)));
       t.hp -= n; t.flash = 1; t.hpShow = 3;
       if (!o.dot) this.countHit();
       const col = mult >= 1.4 ? '#ffb040' : mult <= 0.65 ? '#a8a2b4' : '#fff4dc';
@@ -408,14 +419,17 @@ export class Game {
       if (o.full) this.hitstop = 0.06;
       if (t.hp <= 0) this.kill(t);
     } else {
-      const n = Math.max(1, Math.round(amt * rand(0.9, 1.1)));
+      const guard = t === this.hero && t.shield > 0;
+      const n = Math.max(1, Math.round(amt * (guard ? 0.25 : 1) * rand(0.9, 1.1)));
+      if (guard) { o = { ...o, kb: 0 }; this.fx.add({ x: t.x, y: t.y + 0.9, z: t.z + 0.1, frame: 'ring', life: 0.3, s: 0.6, s1: 1.4, col: [0.55, 0.9, 1, 0.8] }); this.sound.sfx('stone', 0.5); }
       t.hp -= n; t.flash = 0.55; t.iframes = t === this.hero ? 0.8 : 0.45;
       if (t === this.hero) { this.vibrate(35); this.hitCount = 0; }
       this.floater(t.x, y, t.z, String(n), '#ff6a5a', false);
       this.sound.sfx('hurt');
       if (o.kb && o.src) { const dx = t.x - o.src.x, dz = t.z - o.src.z, l = Math.hypot(dx, dz) || 1; t.kbx = (dx / l) * o.kb; t.kbz = (dz / l) * o.kb; }
       if (o.burn) t.st.burn = 2;
-      if (t === this.hero) { this.shake = Math.max(this.shake, 0.25); if (!['rush', 'stomp', 'burst'].includes(t.act)) { t.act = 'hurt'; t.actT = 0; t.lift = 0; } }
+      if (o.chill && !guard) t.st.chill = 2.2;
+      if (t === this.hero) { this.shake = Math.max(this.shake, 0.25); if (!guard && !['rush', 'stomp', 'burst'].includes(t.act)) { t.act = 'hurt'; t.actT = 0; t.lift = 0; } }
       if (t.hp <= 0) {
         t.hp = 0;
         if (t === this.hero) this.wipe();
@@ -434,7 +448,7 @@ export class Game {
       if (Math.random() < 0.12) this.pickups.push(new Pickup(this, e.x, e.y, e.z, 'berry'));
       if (e.elite) { this.state.stats.champions++; this.ui.toast(`${e.name} falls! Rich spoils.`, 'heartRoot'); }
     }
-    this.gainXp(e.def.xp * (e.elite ? 3 : 1));
+    this.gainXp(Math.round(e.def.xp * (e.elite ? 3 : 1) * (1 + (e.tier || 0) * 0.5)));
     this.hero.sp = Math.min(this.hero.maxSp, this.hero.sp + 8);
     if (e.type === 'bonecaptain' && !this.state.flags.captainDead) { this.state.flags.captainDead = true; this.ui.toast('The Hollow Warden’s bone key clatters free. The cage can be opened!', 'bone'); }
     if (e.def.boss) this.bossDefeated(e);
@@ -519,6 +533,12 @@ export class Game {
       P({ vx, vy, vz, speed: 5.5, homing: 1.2, target: tgt, frame: 'fireball', add: true, s: 0.6, hostile: true, glowCol: [1, 0.4, 0.1, 0.8], light: [1, 0.4, 0.1], life: 2.6,
         trail: (p) => { if (Math.random() < 0.5) this.fx.ember(p.x, p.y, p.z); },
         onHit: (p, e) => { this.damage(e, dmg, { elem: 'fire', src: p, kb: 2 }); this.fx.explosion(p.x, p.y - 0.6, p.z, 'fire', 0.5); } });
+    } else if (kind === 'bogshot' || kind === 'shadeshot' || kind === 'frostshot') {
+      const C = { bogshot: [0.45, 1, 0.5], shadeshot: [0.7, 0.5, 1], frostshot: [0.6, 0.9, 1] }[kind], el = { bogshot: 'none', shadeshot: 'none', frostshot: 'frost' }[kind];
+      const [vx, vy, vz] = aim(5.8);
+      P({ vx, vy, vz, speed: 5.8, homing: 1.3, target: tgt, frame: 'glow', add: true, s: 0.55, hostile: true, glowCol: [...C, 0.85], light: C, life: 2.6, col: [...C, 1],
+        trail: (p) => { if (Math.random() < 0.5) this.fx.add({ x: p.x, y: p.y, z: p.z, vy: 0.3, life: 0.35, frame: 'spark', s: 0.35, col: [...C, 0.9] }); },
+        onHit: (p, e) => { this.damage(e, dmg, { elem: el, src: p, kb: 2, chill: kind === 'frostshot' }); this.fx.explosion(p.x, p.y - 0.6, p.z, el === 'frost' ? 'frost' : 'none', 0.5); } });
     } else if (kind === 'frost') {
       const [vx, , vz] = aim(15), l = Math.hypot(vx, vz) || 1;
       P({ vx: (vx / l) * 15, vy: 0, vz: (vz / l) * 15, frame: 'frost', add: true, s: 1.1, pierce: true, rad: 0.5, life: 0.75, rot: Math.atan2(-vx, -vz), glowCol: [0.5, 0.85, 1, 0.7], light: [0.5, 0.85, 1],
@@ -532,6 +552,7 @@ export class Game {
     }
   }
   aoe(x, z, r, dmg, elem, o) {
+    this.lightBraziers(x, z, r, elem);
     this.hitBreakables(x, z, r);
     for (const e of this.enemies) { if (e.dead || (e.def.boss && !e.active)) continue; const d = Math.hypot(e.x - x, e.z - z); if (d < r + e.r) this.damage(e, dmg * (d < r * 0.5 ? 1 : 0.75), { elem, src: { x, z }, kb: 4, ...o }); }
   }
@@ -560,6 +581,9 @@ export class Game {
     if (id === 'fangRush') h.startRush();
     else if (id === 'quillBurst') { h.act = 'burst'; h.actT = 0; h.burstDone = false; this.sound.sfx('cast'); }
     else if (id === 'thunderStomp') { h.act = 'stomp'; h.actT = 0; h.stompDone = false; this.sound.sfx('dash'); }
+    else if (id === 'shellGuard') this.shellGuard(h);
+    else if (id === 'frostHowl') { h.act = 'cast'; h.actT = 0; this.fx.castCircle(h, 'frost'); this.sound.sfx('cast'); h.onCastDone = () => this.frostHowl(h); }
+    else if (id === 'quillStorm') this.quillStorm(h);
     else if (id === 'stormCall') { h.act = 'cast'; h.actT = 0; this.fx.castCircle(h, 'storm'); this.sound.sfx('cast'); h.onCastDone = () => this.stormCall(h); }
   }
   quillBurst(h) {
@@ -580,6 +604,38 @@ export class Game {
     this.R.post.flash = [0.7, 0.9, 1, 0.18]; this.shake = 0.6; this.sound.sfx('jolt'); this.sound.sfx('boom');
     if (!targets.length) for (let k = 0; k < 4; k++) this.fx.skyBolt(h.x + rand(-4, 4), h.y, h.z + rand(-3, 3));
     targets.forEach((e, k) => setTimeout(() => { if (e.dead) return; this.fx.skyBolt(e.x, e.y, e.z); this.damage(e, 18 + this.state.level * 2.2, { elem: 'storm', src: h, kb: 2, stun: 1.2, full: true }); }, k * 70));
+  }
+  shellGuard(h) {
+    h.shield = 6; this.sound.sfx('stone'); this.sound.sfx('power', 0.5); this.fx.shock(h.x, h.y, h.z, 1.6, [0.55, 0.9, 0.6]);
+    this.floater(h.x, h.y + 2.3, h.z, 'Shell Guard', '#a8e0a0', true);
+  }
+  frostHowl(h) {
+    const r = 4.4; this.fx.shock(h.x, h.y, h.z, r, [0.7, 0.9, 1]); this.fx.explosion(h.x, h.y, h.z, 'frost', 2.2); this.sound.sfx('roar', 0.6); this.sound.sfx('frost'); this.shake = 0.5;
+    for (const e of this.enemies) { if (e.dead || (e.def.boss && !e.active)) continue; if (Math.hypot(e.x - h.x, e.z - h.z) < r + e.r) this.damage(e, 16 + this.state.level * 2.2, { elem: 'frost', src: h, kb: 5, stun: e.def.boss ? 0 : 2.2, full: true }); }
+    this.lightBraziers(h.x, h.z, 0, 'frost'); this.hitBreakables(h.x, h.z, r);
+  }
+  quillStorm(h) {
+    const dmg = 12 + this.state.level * 1.8; this.sound.sfx('twangBig'); this.shake = 0.4; this.R.post.flash = [1, 0.7, 0.5, 0.2];
+    for (let w = 0; w < 4; w++) setTimeout(() => { if (this.hero !== h) return; const n = 18, off = w * 0.17; for (let k = 0; k < n; k++) this.spawnQuill(h, off + (k / n) * Math.PI * 2, dmg, 12 + w); this.sound.sfx('twang', 0.6); this.fx.spin(h, 'fire'); }, w * 160);
+    this.hitBreakables(h.x, h.z, 4);
+  }
+  // ---- Act II puzzles: braziers that want fire, and doors that want seals
+  lightBraziers(x, z, r, elem) {
+    if (elem !== 'fire') return;
+    for (const it of this.interact) {
+      if (it.type !== 'brazier' || this.state.flags['lit_' + it.id]) continue;
+      if (Math.hypot(it.x - x, it.z - z) > r + 0.9) continue;
+      this.state.flags['lit_' + it.id] = true; this.fx.explosion(it.x, it.y + 0.9, it.z, 'fire', 1); this.sound.sfx('fire');
+      this.addBrazierLight(it);
+      const group = this.interact.filter((i) => i.type === 'brazier' && i.door === it.door), lit = group.filter((i) => this.state.flags['lit_' + i.id]).length;
+      if (lit < group.length) this.ui.toast(`A brazier blazes up. (${lit}/${group.length})`, 'ui_fire');
+      else { this.ui.toast('All the braziers burn. Somewhere, stone grinds on stone.', 'ui_fire'); this.openDoor(it.door); }
+    }
+  }
+  addBrazierLight(it) { this.world.lights.push({ x: it.x, y: it.y + 1.2, z: it.z + 0.1, r: 1, g: 0.6, b: 0.25, rad: 5, flick: 0.3, seed: it.x, k: 1 }); this.world.emitters.push({ kind: 'flame', x: it.x, y: it.y + 1.0, z: it.z + 0.05, s: 0.7 }); }
+  openDoor(id, quiet) {
+    this.state.flags['door_' + id] = true; this.world.openDoor(id); this.R.setWorldMesh(this.world.buildMesh()); this.rebuildStatic();
+    if (!quiet) { this.shake = 0.8; this.sound.sfx('break'); const d = this.world.doors.find((q) => q.id === id); if (d) for (const [x, z] of d.cells) this.fx.debrisBurst(x + 0.5, this.world.groundAt(x + 0.5, z + 0.5), z + 0.5); this.save(); }
   }
   breakBoulder() {
     const w = this.world; w.breakBoulder(); this.state.flags.boulderBroken = true; this.rebuildStatic();
@@ -603,11 +659,12 @@ export class Game {
     if (b.active || this.activeBoss) return;
     b.active = true; b.state = b.type === 'cindermaw' ? 'roar' : 'chase'; b.stT = 0; b.cd = 1.2; b.hp = b.maxHp; b.phase = 1;
     this.activeBoss = b;
-    if (b.type === 'cindermaw') {
+    const ar = this.world.arena;
+    if (ar && ar.boss === b.type) {
       this.world.gateClosed = true;
-      const ac = this.world.arena.comp; for (const c of this.companions) { c.x = ac.x + rand(-1.2, 1.2); c.z = ac.z; c.y = this.world.groundAt(c.x, c.z); }
-      this.ui.banner('Cindermaw', 'the Ashen Hound');
-    } else this.ui.banner(b.def.name, 'Spirit-beast');
+      const ac = ar.comp; if (ac) for (const c of this.companions) { c.x = ac.x + rand(-1.2, 1.2); c.z = ac.z; c.y = this.world.groundAt(c.x, c.z); }
+      this.ui.banner(ar.title || b.def.name, ar.sub || 'Spirit-beast');
+    } else this.ui.banner(b.def.name, b.def.seal ? 'Guardian of a seal' : 'Spirit-beast');
     this.sound.sfx('roar'); this.musicHold = null; this.sound.play('boss'); this.camSwing(0.32); this.shake = 0.6;
     this.ui.bossBar(b.name);
   }
@@ -620,21 +677,28 @@ export class Game {
     const f = this.state.flags; f['dead_' + b.type] = true;
     this.activeBoss = null; this.world.gateClosed = false;
     this.ui.bossBar(null); this.shake = 1; this.hitstop = 0.4; this.R.post.flash = [1, 0.9, 0.7, 0.8];
-    for (let i = 0; i < 4; i++) setTimeout(() => this.fx.explosion(b.x + rand(-1.5, 1.5), b.y, b.z + rand(-0.5, 0.5), b.type === 'thunderhide' ? 'storm' : b.type === 'cindermaw' ? 'fire' : 'stone', 1.6), i * 220);
+    for (let i = 0; i < 4; i++) setTimeout(() => this.fx.explosion(b.x + rand(-1.5, 1.5), b.y, b.z + rand(-0.5, 0.5), b.type === 'thunderhide' ? 'storm' : b.type === 'cindermaw' || b.type === 'quillEater' ? 'fire' : b.type === 'frostmane' ? 'frost' : 'stone', 1.6), i * 220);
     this.sound.sfx('boom'); this.musicHold = { track: 'victory', until: this.time + 9 }; this.camSwing(-0.22);
     const pw = POWERS.find((p) => p.id === b.def.power);
+    if (b.def.seal) { this.state.inv[b.def.seal] = 1; }
+    for (const e of this.enemies) if (e.summoned && !e.dead) { e.dead = true; this.fx.explosion(e.x, e.y, e.z, 'none', 0.8); }
     setTimeout(() => {
       this.sound.sfx('power');
-      if (!this.state.powers.includes(pw.id)) this.state.powers.push(pw.id);
-      this.state.power = pw.id;
+      if (pw && !this.state.powers.includes(pw.id)) this.state.powers.push(pw.id);
+      if (pw) this.state.power = pw.id;
       const Q = (t) => ({ who: 'Quill', icon: 'portrait_quill', text: t }), N = (t) => ({ who: '', text: t });
       const lines = {
         quillking: [N('The Great Quillback curls into itself and goes still. Its spirit brushes past you — and your skin prickles with a thousand quills.'), Q('Thank you, Grandfather Porcupine. I’ll waste nothing you gave.'), N('Quill Burst is yours. Tap the glowing power button to loose it. Swap powers any time in the Powers ring.')],
         thunderhide: [N('Old Thunderhide sinks to its knees. The storm leaves its eyes, and they are only tired now.'), Q('Rest, Old One. Your bone will be my bow. I’ll carry you with me.'), N('Thunder Stomp is yours — it can shatter the boulders sealing the old stair.'), N('Take the Thunderhide Bone and Horn to Flint at Ember Creek. He can carve your bow.')],
         stormEagle: [N('The Storm Eagle folds its wings and settles on the old nest. The blue fire in it dims to a gentle glow, then lifts away on the wind.'), Q('Fly free, grandmother of storms. I\u2019ll call you only when I need you.'), N('Storm Call is yours: lightning strikes every foe around you. The Storm Plume it left could fletch a fine bow \u2014 ask Flint.')],
         cindermaw: [N('Cindermaw crumbles into a drift of glowing cinders. A blazing mote leaps into your chest.'), Q('It’s… in me. I can feel the rush.'), N('Fang Rush is yours. Try it on the fused wall on the east side of the cliff houses.')],
+        mossback: [N('Mossback draws its head into its shell and sighs, a long bubbling sigh. When it looks out again, its eyes are clear and old and kind.'), N('It nudges something across the mud to you: a green stone disc, warm as a living thing. The Reed Seal.'), Q('You were guarding it from whatever eats the spirits. I’ll keep it safe.'), N('Shell Guard is yours. The Snapper Plate it shed would make a fine spearhead.')],
+        barrowKing: [N('The Barrow King kneels. The violet fire in his crown gutters out, and for a moment he is only an old man in a crown too heavy for him.'), N('"Take it," a dry voice says, "before IT comes for it." In his hand: the Bone Seal.'), Q('Rest now. Your house will be left in peace.'), N('You take the Bone Seal and the Kingsbone. Flint could carve a maul from that.')],
+        frostmane: [N('Frostmane lies down in the snow and the storm around it settles. Its breath fogs once, twice, and it closes its eyes.'), N('Where it lay, the ice has formed a perfect disc: the Frost Seal.'), Q('Sleep well, Grandmother Wolf. The pack can come home now.'), N('Frost Howl is yours. Frostmane left two fangs behind, sharp as the wind.')],
+        quillEater: [N('The Quill-Eater shudders. Every quill it stole tears loose at once, a storm of them, and the great dark shape comes apart like ash in rain.'), N('The quills hang in the air around you, then settle, gently, into your quiver. They are yours now.'), Q('It’s over. Bone, Willow… the ash has stopped.'), N('Quill Storm is yours.')],
       }[b.type];
-      this.ui.powerGet(pw, () => this.ui.dialog(lines, () => { this.save(); this.maybeEnd(); }));
+      const after = () => this.ui.dialog(lines, () => { this.save(); if (b.type === 'quillEater') this.finale(); else this.maybeEnd(); });
+      if (pw) this.ui.powerGet(pw, after); else after();
     }, 1300);
   }
 
@@ -672,6 +736,17 @@ export class Game {
     switch (it.type) {
       case 'npc': if (it.lines?.length) return ui.dialog(it.lines.map((t) => ({ who: it.name || '', text: t, icon: it.portrait }))); return this.talk(it.id);
       case 'sign': return ui.dialog([it.text]);
+      case 'brazier': {
+        if (f['lit_' + it.id]) return ui.dialog(['The brazier burns steadily.']);
+        const fire = FORMULAS.fireball && s.formulas.fireball;
+        return ui.dialog(['A cold brazier, packed with old pitch. It wants fire.', fire ? 'A Fireball would do it, or a fire-imbued weapon, or Fang Rush.' : 'Something burning would light it. Fire-imbued weapons and Fang Rush both carry flame.']);
+      }
+      case 'sealdoor': {
+        if (f['door_' + it.door]) return ui.dialog(['The Old Ones’ door stands open. Heat breathes up from below.']);
+        const n = this.sealsHeld();
+        if (n < 3) return ui.dialog([say('', 'A great round door of grey stone, older than the cliff houses. Three hollows are cut into it: a reed, a bone and a snowflake.'), say('Quill', `I have ${n} of the three seals. ${n ? 'The others must be out there still.' : 'Grandmother said they were hidden in the fen, the barrows and the high pass.'}`, 'portrait_quill')]);
+        return ui.dialog([say('', 'You set the three seals into their hollows. One by one they light: green, violet, blue.'), say('', 'The door turns like a millstone and rolls aside. A hot wind rises from the dark, smelling of ash and old quills.')], () => { this.openDoor(it.door); this.ui.toast('The way to the Ashen Maw is open.', 'quillStorm'); });
+      }
       case 'forge': if (!f.metSmith) return this.talk('smith'); this.sound.sfx('ui'); return ui.openForge();
       case 'campfire': return this.askRest(it);
       case 'node': {
@@ -723,6 +798,11 @@ export class Game {
     if (f.sliceDone || !s.chests.alcove || !['quillBurst', 'thunderStomp', 'fangRush', 'stormCall'].every((p) => s.powers.includes(p))) return;
     f.sliceDone = true; this.musicHold = { track: 'victory', until: 1e9 }; this.sound.play('victory'); setTimeout(() => this.ui.endCard(s.stats), 400);
   }
+  finale() {
+    const s = this.state; s.flags.gameDone = true; this.musicHold = { track: 'victory', until: 1e9 }; this.sound.play('victory');
+    setTimeout(() => this.ui.endCard(s.stats, true), 600);
+  }
+  sealsHeld() { return SEALS.filter((k) => this.state.inv[k]).length; }
   talk(id) {
     const s = this.state, f = s.flags, ui = this.ui;
     const E = (t) => ({ who: 'Grandmother Juniper', text: t, icon: 'portrait_elder' }), Wl = (t) => ({ who: 'Willow', text: t, icon: 'portrait_willow' }), Fl = (t) => ({ who: 'Flint the Bonecarver', text: t, icon: 'portrait_smith' });
@@ -741,7 +821,20 @@ export class Game {
       if (!s.party.includes('bone')) return ui.dialog([E('West along the Ashwood trail, past the creek. Bring him home.')]);
       if (!hasBow) return ui.dialog([E('Old Thunderhide grazes in the meadow east of the trail. Face it. Bring its rib and horn to Flint.'), E('And the Great Quillback’s den lies west of the trail, past the Hollow camp. Its quills will fill your quiver.')]);
       if (!f.dead_cindermaw) return ui.dialog([E('Beyond the old stair lie the Cliff Houses of the Old Ones. The ash pours out of the hollow behind them.'), E('Something burns there that should have stayed asleep. Fire won’t touch it, grandchild. Find something colder.')]);
-      return ui.dialog([E('The ash has stopped falling. You did well, Quill.'), E('Every spirit you face teaches you something. Remember to thank them.')]);
+      if (!f.sliceDone) return ui.dialog([E('The ash has slowed, but it hasn’t stopped. Finish what you started, grandchild: four spirit-beasts, and whatever the Old Ones sealed in their cliff houses.')]);
+      if (!f.act2Told) return ui.dialog([
+        E('Sit, Quill. The ash has stopped, yes. But I have been listening to the old songs, and I don’t like what they say.'),
+        E('The spirit-beasts did not go wild by themselves. They were running from something. Something that eats spirits the way fire eats dry grass.'),
+        E('The Old Ones had a name for it: the Quill-Eater. It steals the strength of every spirit it catches, and it was hungry long before our grandmothers were born.'),
+        E('They sealed it under Cinder Hollow behind a great round door, and they made three seals to lock it. Then they hid the seals with three guardians, far from each other.'),
+        E('The Reed Seal is in the Reedwater Fen, south of here. Old Mossback the snapper watches it.'),
+        E('The Bone Seal lies with the Barrow King, west of the Ashwood, in the barrow hills. His tomb is shut. The barrow keepers lit braziers to open it, long ago.'),
+        E('The Frost Seal is up in Frostcrown Pass, past the Storm Aerie, where the great wolf Frostmane runs.'),
+        E('If the seals are with us and not with IT, we can open the door on our terms. Bring them to the door in Cinder Hollow. Then end this.'),
+        { who: '', text: 'The lands beyond are dangerous. Their creatures are stronger than anything in the Ashwood. Carve better weapons and keep your pouch full.' },
+      ], () => { f.act2Told = true; this.save(); });
+      if (!f.dead_quillEater) { const n = this.sealsHeld(); return ui.dialog([E(n < 3 ? `You carry ${n} of the three seals. ${['The fen lies south, past the creek.', 'The barrows lie west of the Ashwood.', 'The pass climbs north from the Storm Aerie.'].filter((_, k) => !this.state.inv[SEALS[k]]).join(' ')}` : 'All three seals. Go to the door in Cinder Hollow, grandchild. Take Willow and Bone, and come home.'), E('Every spirit you face teaches you something. Remember to thank them.')]); }
+      return ui.dialog([E('The ash has stopped, and this time it will stay stopped. Look at you. Your mother would be proud.'), E('The beasts are free and the old songs can be sung again. Rest a while. Then go and see what the world looks like without ash in it.')]);
     }
     if (id === 'willow') {
       return ui.dialog([
@@ -778,6 +871,9 @@ export class Game {
       this.sound.sfx('ui'); return ui.openTrade();
     }
     const lines = {
+      cattail: ['Cattail: The fen has been sick since the ash came. Mossback hasn’t surfaced in a moon. He guards something, my grandmother said.', 'Cattail: Toads, fen-lights, bogbacks. Fire for the toads, lightning for the bogbacks, and keep to the boardwalks.', 'Cattail: Reed fiber makes the best spear-lashing there is. Flint knows. Take what you need.'],
+      moss: ['Moss: Few come to the barrows any more. I keep the stones and the stories.', 'Moss: The King’s tomb was sealed by the braziers of the three mounds. Light them again and the door will open. They want true fire.', 'Moss: The shades fear fire, and the Hollow fear the hammer. Bring both.'],
+      larkspur: ['Larkspur: Frostcrown Pass. The wolves came down with the storm. Frostmane leads them, white as the peak.', 'Larkspur: Fire is your friend up here. Frost does nothing to the wolves; they were born in it.', 'Larkspur: The camp fire is the only warm thing for a day’s walk. Rest when you can.'],
       fisher: ['Heron: Three falls, three bridges. My grandfather built the first one from a single cedar.', 'Heron: Something leaps in the pool at dusk. Too quick for my spear, too quick for your quills.', 'Heron: The spray at Mistfall hides a hollow. The river spirits keep a chest there for whoever is brave enough to get wet.', 'Heron: Stonebacks sun themselves on this bank. Blunt weapons crack their shells.'],
       kid: ['Pip: Did you see the watchtower? I climbed it once! Then I got in trouble.', 'Pip: The waterfall goes down three steps, like stairs for a giant!'],
       villager: ['Fern: The creek’s been warm all week. Warm! This late in the year!', 'Fern: Red creek clay is good for Hardball, if you know the recipe.', 'Fern: Fallen logs in the Ashwood are full of shed quills. Porcupines rub against them.'],
@@ -906,7 +1002,7 @@ export class Game {
     for (const b of this.bosses) {
       if (b.dead) continue;
       const ar = this.world.arena;
-      if (ar && b.type === ar.boss) { if (!b.active && h.z < ar.zMax) this.startBoss(b); continue; }
+      if (ar && b.type === ar.boss) { const z = ar.zone; if (!b.active && (z ? h.x > z.x0 && h.x < z.x1 && h.z > z.z0 && h.z < z.z1 : h.z < ar.zMax)) this.startBoss(b); continue; }
       const dh = Math.hypot(h.x - b.x, h.z - b.z);
       if (!b.active && !this.activeBoss && dh < b.def.aggro && this.world.los(b.x, b.z, h.x, h.z)) this.startBoss(b);
       else if (b.active && Math.hypot(h.x - b.home.x, h.z - b.home.z) > 15) { this.endBoss(b); ui.toast(`${b.def.name} turns away and rests. Its wounds close.`, b.def.power); }
@@ -970,6 +1066,9 @@ export class Game {
     if (this.mode === 'play') {
       for (const it of this.interact) {
         if (it.type === 'node' && it.ready) { R.cut.push(frames['node_' + it.item], it.x, it.y, it.z, {}); if (Math.sin(this.time * 3 + it.x) > 0.6) R.add.push(frames.spark, it.x + Math.sin(this.time + it.z) * 0.3, it.y + 0.4, it.z + 0.05, { s: 0.3, ay: 0.5, col: [1, 1, 0.8, 0.8], em: 1 }); }
+        if (it.type === 'sign') R.cut.push(frames.sign, it.x, it.y, it.z + 0.05, {});
+        if (it.type === 'brazier') { const lit = this.state.flags['lit_' + it.id]; R.cut.push(frames[lit ? 'brazier' : 'brazierCold'], it.x, it.y, it.z, { s: 1.2 }); if (!lit && Math.sin(this.time * 2 + it.x) > 0.7) R.add.push(frames.spark, it.x, it.y + 1.2, it.z + 0.05, { ay: 0.5, s: 0.35, col: [1, 0.6, 0.3, 0.7], em: 1 }); }
+        if (it.type === 'sealdoor') { const open = this.state.flags['door_' + it.door]; for (const [k, dx] of [['reed', -1.4], ['bone', 0], ['frost', 1.4]]) { const has = this.state.inv[k + 'Seal'] || open; R.cut.push(frames['seal_' + k], it.x + dx, it.y, it.z + 0.3, { col: has ? [1, 1, 1, 1] : [0.35, 0.32, 0.4, 1] }); if (has && open) R.add.push(frames.glow, it.x + dx, it.y + 1.2, it.z + 0.35, { ay: 0.5, s: 0.7, col: k === 'reed' ? [0.4, 1, 0.5, 0.5] : k === 'bone' ? [0.8, 0.6, 1, 0.5] : [0.5, 0.85, 1, 0.5], em: 1 }); } }
         if (it.type === 'chest') R.cut.push(frames[this.state.chests[it.id] ? 'chest_open' : 'chest'], it.x, it.y, it.z, {});
         if (it.type === 'tome') { if (it.kind !== 'wall') R.cut.push(frames.dryingRack, it.x, it.y, it.z, { s: 0.75 }); if (!this.state.formulas[it.formula]) R.add.push(frames.glow, it.x, it.y + 1.2, it.z + 0.05, { ay: 0.5, s: 0.7 + Math.sin(this.time * 3) * 0.1, col: [0.8, 0.5, 1, 0.6], em: 1 }); }
         if (it.type === 'cage') {

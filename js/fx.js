@@ -107,13 +107,13 @@ export class FX {
     for (let i = 0; i < 24; i++) { const a = rand(0, TAU); this.add({ x: x + Math.cos(a) * r * 0.6, y: y + 0.1, z: z + Math.sin(a) * r * 0.6, vx: Math.cos(a) * 5, vy: rand(1, 3), vz: Math.sin(a) * 5, grav: 8, life: 0.5, frame: 'spark', s: 0.6, col: [...c, 1] }); }
     this.light(x, y + 1, z, c, 7, 0.4, 3);
   }
-  breath(e) {
+  breath(e, c = null) {
     const ox = e.x + e.fx * 2.2, oz = e.z + e.fz * 0.6;
     for (let i = 0; i < 3; i++) {
       const a = Math.atan2(e.fz, e.fx) + rand(-0.4, 0.4), s = rand(5, 8);
-      this.add({ x: ox, y: e.y + 1.4, z: oz + 0.1, vx: Math.cos(a) * s, vy: rand(-1.5, 0), vz: Math.sin(a) * s, life: 0.7, frame: 'glow', s: 0.3, s1: 1.4, col: [1, rand(0.35, 0.65), 0.12, 0.9], drag: 0.03 });
+      this.add({ x: ox, y: e.y + 1.4, z: oz + 0.1, vx: Math.cos(a) * s, vy: rand(-1.5, 0), vz: Math.sin(a) * s, life: 0.7, frame: 'glow', s: 0.3, s1: 1.4, col: c ? [c[0], c[1] * rand(0.85, 1.05), c[2], 0.9] : [1, rand(0.35, 0.65), 0.12, 0.9], drag: 0.03 });
     }
-    if (Math.random() < 0.5) this.light(ox + e.fx * 2, e.y + 1, oz, [1, 0.5, 0.15], 6, 0.2, 2);
+    if (Math.random() < 0.5) this.light(ox + e.fx * 2, e.y + 1, oz, c || [1, 0.5, 0.15], 6, 0.2, 2);
   }
   slam(x, y, z) {
     this.add({ x, y: y + 0.04, z, frame: 'ring', flat: true, life: 0.45, s: 0.4, s1: 2.0, col: [1, 0.6, 0.3, 1] });

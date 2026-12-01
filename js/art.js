@@ -83,6 +83,19 @@ const T = {
     T.cliff(b, r);
     for (let x = 0; x < 16; x++) { const d = 2 + Math.floor(r() * 3); for (let y = 0; y < d; y++) b.set(x, y, y === d - 1 ? '#5d6a34' : pick(r, ['#6d7b3c', '#7c8744'])); }
   },
+  // ---- Act II ground: fen, frost, the Maw
+  snow: (b, r) => { noiseFill(b, r, ['#d2dbe6', '#c6d0de', '#dbe2ec', '#b8c4d4'], [0.4, 0.3, 0.2, 0.1]); for (let k = 0; k < 4; k++) b.set(r() * 16, r() * 16, '#eef3f8'); for (let k = 0; k < 3; k++) b.set(r() * 16, r() * 16, '#a4b4c8'); },
+  snow2: (b, r) => { T.snow(b, r); for (let k = 0; k < 5; k++) { const x = r() * 15, y = r() * 15; b.set(x, y, pick(r, ['#6a7a5a', '#8a9a78'])); b.set(x + 1, y, '#a8b4a0'); } },
+  ice: (b, r) => { noiseFill(b, r, ['#a8d0e8', '#98c4e0', '#b8dcf0', '#8ab8d8'], [0.4, 0.3, 0.2, 0.1]); for (let k = 0; k < 3; k++) { let x = r() * 16, y = r() * 16; for (let s = 0; s < 6; s++) { b.set(x, y, '#e8f6ff'); x += 1; y += r() < 0.5 ? 1 : 0; } } },
+  iceCliff: (b, r) => { noiseFill(b, r, ['#7a90a8', '#8aa0b8', '#6a8098', '#98b0c8'], [0.4, 0.3, 0.2, 0.1]); for (let y = 0; y < 16; y += 5) for (let x = 0; x < 16; x++) if (r() < 0.6) b.set(x, y + Math.floor(r() * 2), '#56687e'); for (let k = 0; k < 3; k++) b.set(r() * 16, r() * 16, '#d8ecff'); },
+  snowLip: (b, r) => { T.iceCliff(b, r); for (let x = 0; x < 16; x++) { const d = 2 + Math.floor(r() * 3); for (let y = 0; y < d; y++) b.set(x, y, y === d - 1 ? '#c8d4e2' : pick(r, ['#eef3f8', '#ffffff'])); } },
+  mud: (b, r) => { noiseFill(b, r, ['#5a4a36', '#4e402e', '#66543e', '#443828'], [0.4, 0.3, 0.2, 0.1]); for (let k = 0; k < 3; k++) b.sell(r() * 12 + 2, r() * 12 + 2, 2, 1, '#6a7a6a'); },
+  marsh: (b, r) => { grass(b, r, ['#4e7a4a', '#46703f', '#5a8650', '#3a6038']); for (let k = 0; k < 4; k++) b.set(r() * 16, r() * 16, pick(r, ['#5a4a36', '#3a5a48'])); },
+  basalt: (b, r) => { noiseFill(b, r, ['#3a3236', '#2e282c', '#443a3e', '#262024'], [0.4, 0.3, 0.2, 0.1]); for (let y = 0; y < 16; y += 4) for (let x = 0; x < 16; x++) if (r() < 0.5) b.set(x, y + Math.floor(r() * 2), '#1c1618'); for (let k = 0; k < 2; k++) b.set(r() * 16, r() * 16, '#e0602a'); },
+  cinders: (b, r) => { noiseFill(b, r, ['#4a3e3c', '#56484a', '#3e3434', '#5e5050'], [0.4, 0.3, 0.2, 0.1]); for (let k = 0; k < 5; k++) b.set(r() * 16, r() * 16, pick(r, ['#ff7a2a', '#c8401a', '#ffb050'])); },
+  lava: (b, r) => { noiseFill(b, r, ['#ff8a2a', '#e8601a', '#ffb040', '#c84010'], [0.35, 0.3, 0.2, 0.15]); for (let k = 0; k < 6; k++) b.sell(r() * 14 + 1, r() * 14 + 1, 2, 1.2, '#3a1a12'); },
+  sealDoor: (b, r) => { noiseFill(b, r, ['#6a6470', '#5e5866', '#74707c', '#544e5c'], [0.4, 0.3, 0.2, 0.1]); b.rect(0, 0, 16, 1, '#3a3442'); b.rect(0, 15, 16, 1, '#3a3442'); b.ring(8, 8, 4.5, '#c89a4a', 1); b.set(8, 4, '#e8c87a'); b.set(8, 12, '#e8c87a'); b.set(4, 8, '#e8c87a'); b.set(12, 8, '#e8c87a'); },
+  barrowStone: (b, r) => { noiseFill(b, r, ['#5a5660', '#4e4a54', '#66626c', '#44404a'], [0.4, 0.3, 0.2, 0.1]); for (let k = 0; k < 8; k++) b.set(r() * 16, r() * 16, pick(r, ['#5d7a45', '#4e6a3a'])); for (let x = 0; x < 16; x++) if (r() < 0.6) b.set(x, 7 + Math.floor(r() * 2), '#3a3640'); },
   bricks: (b, r) => {
     b.rect(0, 0, 16, 16, '#6a4430');
     for (let row = 0; row < 4; row++) {
@@ -185,7 +198,7 @@ const T = {
 };
 
 export function buildTileAtlas() {
-  const atlas = new Atlas(256);
+  const atlas = new Atlas(512);
   for (const [name, fn] of Object.entries(T)) {
     for (let v = 0; v < 3; v++) {
       const b = new Buf(16, 16), nm = v ? name + '#' + v : name;
@@ -196,13 +209,90 @@ export function buildTileAtlas() {
   for (const [nm, b] of Object.entries(OVR.tiles)) if (!atlas.frames[nm]) atlas.add(nm, b);
   // tight uvs (atlas.add pads 2px; inset half texel to avoid bleed)
   for (const [k, f] of Object.entries(atlas.frames)) {
-    const s = 256, e = 0.02;
+    const s = atlas.size, e = 0.02;
     tiles[k] = { u0: (f.x + e) / s, v0: (f.y + e) / s, u1: (f.x + 16 - e) / s, v1: (f.y + 16 - e) / s };
   }
   tileAtlas = atlas;
   return atlas;
 }
 export const tileVariant = (name, x, z) => { const v = ((x * 73856093) ^ (z * 19349663)) >>> 0; const k = v % 3; return tiles[k ? name + '#' + k : name] ? (k ? name + '#' + k : name) : name; };
+
+// ---------------------------------------------------------------- ACT II ART HELPERS
+// gradient-map a painted sprite onto a new colour ramp (keeps the outline and the darkest shading)
+function recolor(src, ramp, keepDark = 0.1) {
+  const b = new Buf(src.w, src.h); b.d.set(src.d);
+  const R = ramp.map((c) => col(c)), O = col(OUT); let lo = 1, hi = 0;
+  const L = (i) => (0.3 * b.d[i] + 0.59 * b.d[i + 1] + 0.11 * b.d[i + 2]) / 255;
+  const isOut = (i) => Math.abs(b.d[i] - O[0]) + Math.abs(b.d[i + 1] - O[1]) + Math.abs(b.d[i + 2] - O[2]) < 24;
+  for (let i = 0; i < b.d.length; i += 4) if (b.d[i + 3] && !isOut(i)) { const l = L(i); if (l > keepDark) { lo = Math.min(lo, l); hi = Math.max(hi, l); } }
+  for (let i = 0; i < b.d.length; i += 4) {
+    if (!b.d[i + 3] || isOut(i)) continue; const l = L(i); if (l <= keepDark) continue;
+    const t = Math.max(0, Math.min(1, (l - lo) / Math.max(0.01, hi - lo))) * (R.length - 1), k = Math.min(R.length - 2, Math.floor(t)), f = t - k;
+    for (let c = 0; c < 3; c++) b.d[i + c] = Math.round(R[k][c] + (R[k + 1][c] - R[k][c]) * f);
+  }
+  return b;
+}
+// Scale2x (EPX): doubles a sprite while keeping crisp pixel-art diagonals, for the giant Act II bosses
+function scale2x(s) {
+  const b = new Buf(s.w * 2, s.h * 2), px = (x, y) => (x < 0 || y < 0 || x >= s.w || y >= s.h ? -1 : ((s.d[(y * s.w + x) * 4] << 24) | (s.d[(y * s.w + x) * 4 + 1] << 16) | (s.d[(y * s.w + x) * 4 + 2] << 8) | s.d[(y * s.w + x) * 4 + 3]) >>> 0);
+  const put = (x, y, sx, sy) => { if (sx < 0 || sy < 0 || sx >= s.w || sy >= s.h) return; const i = (sy * s.w + sx) * 4, j = (y * b.w + x) * 4; for (let c = 0; c < 4; c++) b.d[j + c] = s.d[i + c]; };
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    const P = px(x, y), A = px(x, y - 1), B = px(x + 1, y), C = px(x - 1, y), D = px(x, y + 1);
+    put(2 * x, 2 * y, ...(C === A && C !== D && A !== B ? [x, y - 1] : [x, y]));
+    put(2 * x + 1, 2 * y, ...(A === B && A !== C && B !== D ? [x + 1, y] : [x, y]));
+    put(2 * x, 2 * y + 1, ...(D === C && D !== B && C !== A ? [x - 1, y] : [x, y]));
+    put(2 * x + 1, 2 * y + 1, ...(B === D && B !== A && D !== C ? [x, y + 1] : [x, y]));
+    void P;
+  }
+  return b;
+}
+// a dusting of snow on every upward-facing edge
+function snowify(src, amt = 2) {
+  const b = new Buf(src.w, src.h); b.d.set(src.d); const O = col(OUT);
+  const op = (x, y) => x >= 0 && y >= 0 && x < b.w && y < b.h && src.d[(y * b.w + x) * 4 + 3] > 0 && !(src.d[(y * b.w + x) * 4] === O[0] && src.d[(y * b.w + x) * 4 + 1] === O[1]);
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (op(x, y) && !op(x, y - 1)) for (let k = 0; k < amt; k++) if (op(x, y + k)) b.set(x, y + k, k === 0 ? '#ffffff' : '#dfe9f4');
+  return b;
+}
+const RAMP = {
+  frost: ['#3a4a66', '#7a92b4', '#b8cce4', '#e8f2fc', '#ffffff'],
+  fenWisp: ['#1e5a3a', '#3aa868', '#8ae0a0', '#e0ffe8'],
+  shade: ['#2a1a4a', '#5a3a9a', '#9a7ae0', '#e8dcff'],
+  frostWisp: ['#2a5a9a', '#5aa8e8', '#b0e4ff', '#ffffff'],
+  moss: ['#2e3a24', '#4e6236', '#7a8a4e', '#a8b878'],
+  bog: ['#2a3626', '#3e5a36', '#5e7a4a', '#9ab070'],
+  ash: ['#1a1418', '#3a2e30', '#6a4a40', '#c8602a', '#ffb050'],
+  rime: ['#2a3a5a', '#5a7aa8', '#a8c8e8', '#f0f8ff'],
+  eater: ['#2a1c2a', '#4e3448', '#7a5a70', '#b8909c', '#f4e0d4'],
+};
+// Bog toad of the fen: squat, warty, with a long sticky tongue
+function toad(pose) {
+  const b = new Buf(24, 16), hop = pose.walk === 1 || pose.walk === 3 ? 2 : 0, atk = pose.act === 'attack';
+  const y0 = 4 - hop;
+  b.rect(5, 13 - hop, 3, 2 + hop, '#3e5a2a'); b.rect(15, 13 - hop, 4, 2 + hop, '#3e5a2a');
+  b.sell(12, 9 + y0 - 4, 9, 5, '#5e7a36', 1.2, 0.72);
+  b.sell(12, 11 + y0 - 4, 6, 2.5, '#c8c078');
+  for (const [x, y] of [[8, 6], [12, 5], [15, 7], [10, 8]]) b.set(x, y + y0 - 4, '#7a9448');
+  b.sell(17, 5 + y0 - 4, 2.4, 2.4, '#5e7a36'); b.set(17, 4 + y0 - 4, '#f0d040'); b.set(17, 5 + y0 - 4, '#1a1010');
+  b.rect(16, 9 + y0 - 4, 5, 1, '#2a2a1a');
+  if (atk) { b.line(20, 9 + y0 - 4, 23, 9 + y0 - 4, '#e07a8a'); b.set(23, 8 + y0 - 4, '#f0a0b0'); }
+  return b.outline(OUT);
+}
+function shellOnly(src) { const b = new Buf(src.w, src.h); b.d.set(src.d); for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (x >= b.w - 8 || x < 5 || y >= b.h - 6) b.clear(x, y); return b.outline(OUT); }
+function stele(v) { // standing stone carved with a spiral and a hand-span of moss
+  const b = new Buf(14, 28); b.brect(2, 2, 10, 26, '#6e6a76', 1.15, 0.75); b.rect(3, 1, 8, 1, '#7a7682');
+  for (let k = 0; k < 14; k++) { const a = k * 0.75, r = 0.4 + k * 0.22; b.set(7 + Math.cos(a) * r, 11 + Math.sin(a) * r, v ? '#c8a050' : '#4e4a56'); }
+  for (let k = 0; k < 7; k++) b.set(3 + (k * 5) % 8, 20 + (k % 3) * 2, '#5d7a45');
+  return b.outline(OUT);
+}
+function brazierCold() { const b = new Buf(14, 18); b.rect(6, 8, 2, 8, '#4a4048'); b.rect(3, 15, 8, 3, '#4a4048'); b.sell(7, 6, 6, 3, '#5e5468', 1.2, 0.7); b.rect(3, 4, 8, 2, '#3a3236'); b.set(5, 4, '#5a5056'); b.set(9, 5, '#2a2428'); return b.outline(OUT); }
+function crystal() { const b = new Buf(16, 22); for (const [x, h, w] of [[3, 12, 3], [7, 20, 3], [11, 14, 3]]) { b.rect(x, 21 - h, w, h, '#8ad0f0'); b.rect(x, 21 - h, 1, h, '#e8f8ff'); b.set(x + 1, 20 - h, '#c8ecff'); } b.sell(8, 20, 7, 1.6, '#6a7a8a'); return b.outline(OUT); }
+function mushroom(v) { const b = new Buf(12, 12); const c = v ? '#c87a4a' : '#9a6ac8'; b.rect(5, 6, 2, 6, '#e8dcc0'); b.sell(6, 5, 5, 3, c, 1.25, 0.7); b.set(4, 4, '#f4ecd8'); b.set(8, 5, '#f4ecd8'); if (v) { b.rect(1, 9, 1, 3, '#e8dcc0'); b.sell(1.5, 8.5, 2, 1.4, c); } return b.outline(OUT); }
+function lavaRock() { const b = new Buf(18, 12); b.sell(9, 7, 8, 4.5, '#3a3236', 1.2, 0.7); b.set(6, 6, '#ff7a2a'); b.set(11, 8, '#c8401a'); b.set(9, 5, '#ffb050'); return b.outline(OUT); }
+function sealPillar(kind) { // the three seals of the Old Ones, set into the door
+  const b = new Buf(12, 22), c = { reed: '#5ab068', bone: '#e8dcc0', frost: '#8ad0f0' }[kind] || '#888';
+  b.brect(2, 6, 8, 16, '#6a6470', 1.15, 0.75); b.sell(6, 5, 4, 4, c, 1.3, 0.7); b.set(5, 3, '#ffffff');
+  return b.outline(OUT);
+}
 
 // ---------------------------------------------------------------- SPRITES
 export const frames = {}; // name -> atlas frame (+ px size)
@@ -637,6 +727,7 @@ function nodeSprite(kind) {
     case 'amber': b = new Buf(16, 12); b.sell(8, 8, 7, 4, '#6e4e36', 1.15, 0.75); b.rect(2, 5, 12, 1, '#8a6a4a'); b.sell(6, 5, 2, 2.5, '#f0a030'); b.sell(10, 4, 1.6, 2, '#ffc050'); b.set(6, 4, '#fff0b0'); break;
     case 'quill': b = new Buf(22, 10); b.sell(11, 7, 10, 2.6, '#6e5038', 1.15, 0.75); b.sell(2, 7, 1.6, 2.4, '#a88460'); for (let k = 0; k < 9; k++) { const x = 4 + k * 2; b.line(x, 6, x + 2, 1 + (k % 3), k % 2 ? '#f0e8d8' : '#d8ccb0'); b.set(x + 2, 1 + (k % 3), '#1e1418'); } break;
     case 'water': b = new Buf(14, 10); b.sell(7, 6, 6, 3, '#5d93b8', 1.3, 0.8); b.set(5, 5, '#e0f8ff'); b.set(9, 6, '#e0f8ff'); break;
+    case 'reedFiber': b = new Buf(14, 18); for (let k = 0; k < 6; k++) { const x = 2 + k * 2; b.line(x, 17, x + (k % 2 ? 1 : -1), 2 + (k % 3) * 2, k % 2 ? '#8aa04a' : '#6a8a3a'); } b.rect(3, 10, 9, 2, '#c8a860'); b.rect(6, 1, 2, 3, '#7a5232'); break;
     default: b = new Buf(8, 8); b.rect(0, 0, 8, 8, '#f0f');
   }
   return b.outline(OUT);
@@ -860,6 +951,9 @@ function weaponSprite(id) {
     case 'boneClub': b = new Buf(10, 22); b.rect(4, 10, 2, 11, '#d8ccb0'); b.sell(5, 6, 4, 5.5, '#e8dcc0', 1.15, 0.75); b.set(3, 3, '#2a2020'); b.set(6, 5, '#2a2020'); b.rect(3, 17, 4, 2, '#6a4a2e'); break;
     case 'fangSaber': b = new Buf(10, 24); for (let y = 1; y < 17; y++) { const off = Math.round(Math.sin((y / 17) * Math.PI) * 2); b.rect(3 + off, y, 3 - (y < 3 ? 1 : 0), 1, y % 4 ? '#f0e8d0' : '#d8ccb0'); b.set(3 + off, y, '#fffaf0'); } b.rect(1, 17, 8, 1, '#8a5a3a'); b.rect(4, 18, 2, 5, '#4a3020'); break;
     case 'cinderPike': b = new Buf(8, 32); b.rect(3, 8, 2, 24, '#2e2629'); b.line(4, 0, 4, 8, '#ff8a2a'); b.rect(2, 3, 4, 5, '#3a3034'); b.set(4, 1, '#fff0a0'); b.set(4, 4, '#ffd060'); b.rect(2, 9, 4, 1, '#e0602a'); break;
+    case 'heronSpear': b = new Buf(8, 34); b.rect(3, 9, 2, 25, '#8a6a4a'); b.rect(3, 9, 1, 25, '#a8865e'); for (let y = 0; y < 9; y++) { const w = y < 2 ? 1 : y < 6 ? 2 : 1; b.rect(4 - Math.floor(w / 2), y, w, 1, y % 2 ? '#d8d0b8' : '#efe8d4'); } b.rect(2, 9, 4, 2, '#5ab068'); b.set(5, 12, '#c8a860'); break;
+    case 'kingsboneMaul': b = new Buf(16, 28); b.rect(7, 10, 2, 18, '#e0d4b8'); b.sell(8, 6, 7, 6, '#e8dcc0', 1.15, 0.75); b.rect(3, 4, 10, 1, '#c8a040'); b.set(5, 6, '#2a2020'); b.set(10, 6, '#2a2020'); b.set(8, 2, '#f0d060'); b.rect(6, 22, 4, 2, '#3a2a5a'); break;
+    case 'frostfangBlade': b = new Buf(10, 28); for (let y = 1; y < 19; y++) { const off = Math.round(Math.sin((y / 19) * Math.PI) * 2); b.rect(3 + off, y, 3 - (y < 3 ? 1 : 0), 1, y % 4 ? '#c8e8ff' : '#f4fbff'); b.set(3 + off, y, '#8ab8e0'); } b.rect(1, 19, 8, 2, '#6a8aa8'); b.rect(4, 21, 2, 7, '#e8dcc0'); b.set(5, 27, '#5aa8e0'); break;
     default: b = new Buf(6, 16); b.rect(2, 0, 2, 16, '#ccc');
   }
   return b.outline(OUT);
@@ -898,7 +992,7 @@ function buildIcons() {
   icon('el_storm', (b) => { b.line(10, 1, 5, 8, '#ffe060'); b.line(5, 8, 10, 8, '#ffe060'); b.line(10, 8, 5, 15, '#ffe060'); });
   icon('el_none', (b) => { b.ring(8, 8, 5, '#6a6470', 2); });
   // weapons
-  for (const w of ['quillKnife', 'boneClub', 'fangHatchet', 'cinderLance', 'boneBow', 'shellMaul', 'stormBow']) {
+  for (const w of ['quillKnife', 'boneClub', 'fangHatchet', 'cinderLance', 'boneBow', 'shellMaul', 'stormBow', 'heronSpear', 'kingsboneMaul', 'frostfangBlade']) {
     const src = weaponSprite(w); const b = new Buf(16, 16);
     // draw diagonally
     for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) { const i = (y * src.w + x) * 4; if (!src.d[i + 3]) continue; const t = y / src.h; const px = Math.round(2 + (1 - t) * 12 + (x - src.w / 2) * 0.7), py = Math.round(1 + t * 13 + (x - src.w / 2) * 0.7); b.set(px, py, [src.d[i], src.d[i + 1], src.d[i + 2], 255]); }
@@ -941,6 +1035,17 @@ function buildIcons() {
   icon('ui_tome', (b) => { b.rect(3, 3, 10, 11, '#c8a878'); b.rect(3, 3, 10, 1, '#7a5232'); b.rect(3, 13, 10, 1, '#7a5232'); for (let y = 5; y < 12; y += 2) b.rect(5, y, 6, 1, '#7a4a2a'); b.set(11, 5, '#b0303a'); });
   icon('ui_stakes', (b) => { for (const x of [3, 7, 11]) { b.rect(x, 5, 2, 10, '#8a5a34'); b.set(x, 4, '#c8a878'); b.set(x + 1, 3, '#c8a878'); } b.rect(2, 9, 12, 1, '#5a3a22'); });
   icon('ui_check', (b) => { b.line(3, 8, 6, 12, '#9ee07a'); b.line(4, 8, 7, 12, '#7ac05a'); b.line(6, 12, 13, 3, '#9ee07a'); b.line(7, 12, 13, 4, '#7ac05a'); });
+  icon('reedFiber', (b) => { for (let k = 0; k < 5; k++) b.line(4 + k * 2, 14, 5 + k * 2 + (k % 2), 2 + (k % 3), k % 2 ? '#8aa04a' : '#6a8a3a'); b.rect(3, 8, 11, 2, '#c8a860'); });
+  icon('snapperPlate', (b) => { b.sell(8, 9, 7, 5, '#5e6a3e', 1.25, 0.7); for (const [x, y] of [[5, 8], [8, 6], [11, 8], [8, 11]]) b.ring(x, y, 1.6, '#3e4a2a', 1); b.set(6, 6, '#a8b878'); });
+  icon('kingsbone', (b) => { b.line(3, 13, 13, 3, '#e8dcc0'); b.line(4, 13, 13, 4, '#c8bc9c'); b.sell(3, 13, 2, 2, '#e8dcc0'); b.sell(13, 3, 2, 2, '#e8dcc0'); b.rect(6, 7, 4, 1, '#c8a040'); b.set(8, 6, '#f0d060'); });
+  icon('frostFang', (b) => { for (let y = 2; y < 14; y++) { const w = Math.max(1, Math.round((14 - y) * 0.35)); b.rect(8 - Math.floor(w / 2) + Math.round((y - 2) * 0.15), y, w, 1, y < 5 ? '#c8e8ff' : '#e8f4ff'); } b.set(8, 4, '#ffffff'); });
+  icon('reedSeal', (b) => { b.sell(8, 8, 6, 6, '#3a8a52', 1.25, 0.7); b.ring(8, 8, 3.5, '#c8e8a0', 1); b.line(8, 4, 8, 12, '#c8e8a0'); });
+  icon('boneSeal', (b) => { b.sell(8, 8, 6, 6, '#c8bc9c', 1.25, 0.7); b.ring(8, 8, 3.5, '#5a3a8a', 1); b.rect(6, 7, 4, 2, '#5a3a8a'); });
+  icon('frostSeal', (b) => { b.sell(8, 8, 6, 6, '#5a98d0', 1.25, 0.7); b.ring(8, 8, 3.5, '#e8f8ff', 1); b.line(5, 5, 11, 11, '#e8f8ff'); b.line(11, 5, 5, 11, '#e8f8ff'); });
+  icon('shellGuard', (b) => { b.sell(8, 9, 6.5, 6, '#4e6236', 1.25, 0.7); for (const [x, y] of [[6, 8], [10, 8], [8, 11], [8, 5]]) b.ring(x, y, 1.7, '#a8b878', 1); b.ring(8, 9, 7, '#8ae0ff', 1); });
+  icon('frostHowl', (b) => { b.sell(6, 9, 4, 3.5, '#dfe8f4', 1.2, 0.75); b.rect(9, 8, 3, 2, '#dfe8f4'); b.set(5, 8, '#1a1010'); for (let k = 0; k < 3; k++) b.ring(12, 9, 2 + k * 1.6, k % 2 ? '#8ad0f0' : '#e8f8ff', 1); });
+  icon('quillStorm', (b) => { for (let k = 0; k < 10; k++) { const a = k * 0.63, r = 1.5 + k * 0.6; b.line(8 + Math.cos(a) * r, 8 + Math.sin(a) * r, 8 + Math.cos(a) * (r + 2), 8 + Math.sin(a) * (r + 2), k % 2 ? '#e8dcc0' : '#c8302a'); } b.sell(8, 8, 2, 2, '#ff8a3a'); });
+  icon('ui_fire', (b) => { b.sell(8, 10, 4, 4.5, '#ff8a3a', 1.3, 0.75); b.sell(8, 7, 2.5, 4, '#ffd060'); b.set(8, 3, '#ff8a3a'); });
   icon('paw', (b) => { b.sell(8, 10, 3.5, 3, '#e8dcc0'); for (const [x, y] of [[4, 6], [7, 4], [10, 4], [12, 7]]) b.sell(x, y, 1.6, 1.8, '#e8dcc0'); });
   icon('candle', (b) => { b.rect(6, 6, 4, 9, '#f4ecd8'); b.rect(6, 6, 1, 9, '#fff'); b.rect(7, 3, 2, 3, '#ff9a30'); b.set(7, 2, '#ffe070'); });
 }
@@ -1008,6 +1113,48 @@ export function buildSpriteAtlas() {
   add('cindermaw_side_pounce', cindermaw({ act: 'pounce' }));
   add('cindermaw_side_breath', cindermaw({ act: 'breath' }));
   add('cindermaw_side_hurt', cindermaw({}));
+  // ---- Act II creatures (painted from the Act I painters, recoloured / doubled)
+  const frostFur = { fur: '#9aaec8', chest: '#dce6f2', eye: '#60c8ff' }, maneFur = { fur: '#a8bcd6', chest: '#eef4fa', eye: '#7ad8ff', scarf: '#3a78c0' };
+  for (const dir of ['down', 'up', 'side']) {
+    for (let f = 0; f < 2; f++) add(`frostwolf_${dir}_idle${f}`, wolf(frostFur, dir, { act: 'idle' }));
+    for (let f = 0; f < 4; f++) add(`frostwolf_${dir}_walk${f}`, wolf(frostFur, dir, { act: 'walk', walk: f }));
+    add(`frostwolf_${dir}_attack`, wolf(frostFur, dir, { act: 'attack' })); add(`frostwolf_${dir}_hurt`, wolf(frostFur, dir, { act: 'idle' }));
+  }
+  for (let f = 0; f < 2; f++) add(`frostmane_side_idle${f}`, scale2x(wolf(maneFur, 'side', { act: 'idle' })));
+  for (let f = 0; f < 4; f++) add(`frostmane_side_walk${f}`, scale2x(wolf(maneFur, 'side', { act: 'walk', walk: f })));
+  add('frostmane_side_attack', scale2x(wolf(maneFur, 'side', { act: 'attack' }))); add('frostmane_side_hurt', scale2x(wolf(maneFur, 'side', { act: 'idle' })));
+  for (let f = 0; f < 4; f++) { add(`fenwisp_${f}`, recolor(wisp(f), RAMP.fenWisp)); add(`shade_${f}`, recolor(wisp(f), RAMP.shade)); add(`frostwisp_${f}`, recolor(wisp(f), RAMP.frostWisp)); }
+  for (let f = 0; f < 4; f++) add(`rimehawk_side_walk${f}`, recolor(hawk(f), RAMP.rime, 0.05));
+  for (let f = 0; f < 2; f++) add(`rimehawk_side_idle${f}`, recolor(hawk(f * 2), RAMP.rime, 0.05));
+  add('rimehawk_side_attack', recolor(hawk(0, true), RAMP.rime, 0.05)); add('rimehawk_side_hurt', recolor(hawk(1), RAMP.rime, 0.05));
+  for (let f = 0; f < 2; f++) add(`toad_side_idle${f}`, toad({}));
+  for (let f = 0; f < 4; f++) add(`toad_side_walk${f}`, toad({ walk: f }));
+  add('toad_side_attack', toad({ act: 'attack' })); add('toad_side_hurt', toad({}));
+  for (const [nm, ramp, big] of [['bogback', RAMP.bog, false], ['mossback', RAMP.moss, true]]) {
+    const P = (p) => { const s = recolor(stoneback(p), ramp, 0.05); return big ? scale2x(s) : s; };
+    for (let f = 0; f < 2; f++) add(`${nm}_side_idle${f}`, P({}));
+    for (let f = 0; f < 4; f++) add(`${nm}_side_walk${f}`, P({ walk: f }));
+    add(`${nm}_side_attack`, P({ act: 'attack' })); add(`${nm}_side_hurt`, P({}));
+    add(`${nm}_side_hide`, big ? scale2x(shellOnly(recolor(stoneback({}), ramp, 0.05))) : shellOnly(recolor(stoneback({}), ramp, 0.05)));
+  }
+  for (let f = 0; f < 2; f++) add(`ashhound_side_idle${f}`, recolor(cindermaw({}), RAMP.ash, 0.04));
+  for (let f = 0; f < 4; f++) add(`ashhound_side_walk${f}`, recolor(cindermaw({ walk: f }), RAMP.ash, 0.04));
+  add('ashhound_side_attack', recolor(cindermaw({ act: 'pounce' }), RAMP.ash, 0.04)); add('ashhound_side_hurt', recolor(cindermaw({}), RAMP.ash, 0.04));
+  const king = { skeleton: true, skin: '#e8dcc0', hair: '#000', top: '#000', legs: '#d8ccb0', boots: '#a89c80', rag: '#3a2a5a', helm: '#c8a040', cloak: '#3a2a5a' };
+  for (const dir of ['down', 'up', 'side']) {
+    for (let f = 0; f < 2; f++) add(`barrowKing_${dir}_idle${f}`, scale2x(humanoid(king, dir, { act: 'idle', bob: f })));
+    for (let f = 0; f < 4; f++) add(`barrowKing_${dir}_walk${f}`, scale2x(humanoid(king, dir, { act: 'walk', walk: f, bob: f % 2 })));
+    for (const act of ['attack', 'cast', 'hurt']) add(`barrowKing_${dir}_${act}`, scale2x(humanoid(king, dir, { act })));
+  }
+  const QE = (p) => recolor(porcupine(p, 3, '#2a1e2e'), RAMP.eater, 0.04);
+  for (let f = 0; f < 2; f++) add(`quillEater_side_idle${f}`, QE({}));
+  for (let f = 0; f < 4; f++) add(`quillEater_side_walk${f}`, QE({ walk: f }));
+  add('quillEater_side_attack', QE({ act: 'attack' })); add('quillEater_side_hurt', QE({})); add('quillEater_side_roll', QE({ act: 'roll' }));
+  // Act II props
+  add('stele0', stele(0)); add('stele1', stele(1)); add('brazierCold', brazierCold()); add('crystal', crystal()); add('mushroom0', mushroom(0)); add('mushroom1', mushroom(1)); add('lavaRock', lavaRock());
+  for (const k of ['reed', 'bone', 'frost']) add('seal_' + k, sealPillar(k));
+  add('tree_snow0', snowify(tree('pine', rng(41)))); add('tree_snow1', snowify(tree('pine', rng(42)))); add('tree_snowdead', snowify(tree('dead', rng(43)), 1));
+  add('rock_snow', snowify(rock(true))); add('node_reedFiber', nodeSprite('reedFiber'));
   // props
   const r = rng(77);
   for (let v = 0; v < 3; v++) { add('tree_ash' + v, tree('ash', rng(10 + v))); add('tree_green' + v, tree('green', rng(20 + v))); }
@@ -1023,7 +1170,7 @@ export function buildSpriteAtlas() {
   // fx
   add('glow', glow()); add('shadow', shadowBlob()); add('ring', ringFx()); add('disc', discFx()); add('magic', magicCircle()); add('slash', slashFx());
   add('spark', sparkFx()); add('ember', emberFx()); add('fireball', fireballFx()); add('rockball', rockFx()); add('frost', frostFx()); add('heal', healFx()); add('debris', debrisFx()); add('boneShard', boneShard()); add('bolt', boltFx());
-  for (const w of ['quillKnife', 'boneClub', 'fangHatchet', 'cinderLance', 'boneBow', 'shellMaul', 'stormBow']) add('wpn_' + w, weaponSprite(w));
+  for (const w of ['quillKnife', 'boneClub', 'fangHatchet', 'cinderLance', 'boneBow', 'shellMaul', 'stormBow', 'heronSpear', 'kingsboneMaul', 'frostfangBlade']) add('wpn_' + w, weaponSprite(w));
   buildIcons();
   for (const [k, b] of Object.entries(iconBufs)) add('icon_' + k, b);
   // brand-new sprites from the studio, and studio-painted icons for the HUD

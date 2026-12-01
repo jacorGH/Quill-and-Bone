@@ -287,11 +287,11 @@ export class UI {
     const fq = f.questFeathers || 0;
     const where = o.region ? `<br><span class="dim">${REGIONS[o.region].name}</span>` : '';
     return [
-      { id: 'main', main: true, icon: 'quill', name: 'The Falling Ash', desc: `${o.text}.${where}<br><span class="dim">Powers ${s.powers.length}/4 \u2022 Bosses: Great Quillback, Old Thunderhide, Cindermaw, Storm Eagle</span>`, done: !o.region },
+      { id: 'main', main: true, icon: 'quill', name: f.sliceDone ? 'The Quill-Eater' : 'The Falling Ash', desc: `${o.text}.${where}<br><span class="dim">${f.sliceDone ? `Seals ${g.sealsHeld()}/3 \u2022 Guardians: Mossback (fen), the Barrow King (barrows), Frostmane (pass)` : 'Spirit-beasts: Great Quillback, Old Thunderhide, Cindermaw, Storm Eagle'} \u2022 Powers ${s.powers.length}/${7}</span>`, done: !o.region },
       { id: 'quillking', icon: 'quillBurst', name: 'The Great Quillback', desc: f.dead_quillking ? 'You calmed the Great Quillback in the Quill Den. Quill Burst is yours.' : 'Something enormous is rolling around the Quill Den, in the southwest of the Ashwood.', done: !!f.dead_quillking },
       { id: 'feathers', icon: 'feather', name: 'Feathers for Tamarack', desc: fq === 2 ? 'Tamarack gave you his grandfather\u2019s Bear-Claw Necklace.' : fq === 1 ? `Bring 5 Hawk Feathers to Tamarack in Hornhill. (${Math.min(5, s.inv.feather || 0)}/5)` : 'Someone in Hornhill needs a sharp-eyed archer.', badge: fq === 1 ? `${Math.min(5, s.inv.feather || 0)}/5` : '', done: fq === 2 },
       { id: 'caches', icon: 'paw', name: 'Buried Caches', desc: `Bone\u2019s nose finds what others buried. Walk the wilds with him and watch for golden sparkles. Found ${nC}/${g.totalCaches()}.`, badge: `${nC}/${g.totalCaches()}`, done: nC >= g.totalCaches() },
-      { id: 'ambush', icon: 'ui_stakes', name: 'Ambush Grounds', desc: `Some clearings are traps. Survive every wave for rich spoils and a Heart Root. Cleared ${nA}/2.`, badge: `${nA}/2`, done: nA >= 2 },
+      { id: 'ambush', icon: 'ui_stakes', name: 'Ambush Grounds', desc: `Some clearings are traps. Survive every wave for rich spoils and a Heart Root. Cleared ${nA}/${g.totalAmbushes()}.`, badge: `${nA}/${g.totalAmbushes()}`, done: nA >= g.totalAmbushes() },
       { id: 'hunt', icon: 'fang', name: 'Hunter\u2019s Tally', desc: `Foes felled: ${st.kills} \u2022 Champions: ${st.champions || 0} \u2022 Best combo: ${st.maxHits || 0} hits \u2022 Max HP bonus: +${s.bonusHp || 0}. Gold-ringed Champions often carry Heart Roots.` },
     ];
   }
@@ -399,10 +399,15 @@ export class UI {
     const go = () => { c.classList.add('hidden'); c.onpointerdown = null; this.cinematic = false; done?.(); };
     setTimeout(() => { c.onpointerdown = (e) => { e.stopPropagation(); go(); }; }, 900);
   }
-  endCard(stats) {
+  endCard(stats, final) {
     this.cinematic = true;
     const c = $('#endcard'), t = Math.floor(stats.time);
-    c.querySelector('.stats').innerHTML = `Time ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} • Foes felled ${stats.kills} • Formulas cast ${stats.casts} • Weapons carved ${stats.crafted} • Powers ${this.g.state.powers.length}/4`;
+    c.querySelector('.lbl').textContent = final ? 'The End' : 'Act I Complete';
+    c.querySelector('p').innerHTML = final
+      ? 'The Quill-Eater is gone, and every spirit it swallowed is free. Mossback suns himself on the fen, Frostmane runs with her pack, and the old songs are sung again at Ember Creek. The ash will not fall again.'
+      : 'Bone is home, the Thunderhide Bow sings, and four spirit-beasts have given you their strength. The ash has stopped falling &mdash; but the beasts were running from something. Talk to Grandmother Juniper.';
+    c.querySelector('button').textContent = final ? 'Keep exploring' : 'Continue to Act II';
+    c.querySelector('.stats').innerHTML = `Time ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} • Foes felled ${stats.kills} • Formulas cast ${stats.casts} • Weapons carved ${stats.crafted} • Powers ${this.g.state.powers.length}/7`;
     c.classList.remove('hidden');
     c.querySelector('button').onclick = () => { c.classList.add('hidden'); this.cinematic = false; };
   }

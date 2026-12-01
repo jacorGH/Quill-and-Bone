@@ -14,6 +14,14 @@ export const SURF = {
   stone2: { top: 'stone2', side: 'bricks', lip: 'bricks' },
   ash: { top: 'ash', side: 'cliff', lip: 'cliff' },
   water: { top: 'water', side: 'cliff', lip: 'cliff', water: true },
+  lava: { top: 'lava', side: 'basalt', lip: 'basalt', water: true, lava: true },
+  snow: { top: 'snow', side: 'iceCliff', lip: 'snowLip' },
+  snow2: { top: 'snow2', side: 'iceCliff', lip: 'snowLip' },
+  ice: { top: 'ice', side: 'iceCliff', lip: 'iceCliff' },
+  mud: { top: 'mud', side: 'cliff', lip: 'cliff' },
+  marsh: { top: 'marsh', side: 'cliff', lip: 'cliffLip' },
+  basalt: { top: 'basalt', side: 'basalt', lip: 'basalt' },
+  cinders: { top: 'cinders', side: 'basalt', lip: 'basalt' },
   planks: { top: 'planks', side: 'wood', lip: 'wood' },
   logs: { top: 'logs', side: 'wood', lip: 'wood' },
   flagstone: { top: 'flagstone', side: 'cliff', lip: 'cliff' },
@@ -28,7 +36,7 @@ const rle = (arr) => { const out = []; let v = arr[0], n = 0; for (const x of ar
 const unrle = (r, n, T) => { const a = T ? new T(n) : new Array(n); let k = 0; for (let i = 0; i < r.length; i += 2) for (let c = 0; c < r[i + 1]; c++) a[k++] = r[i]; return a; };
 const round3 = (v) => Math.round(v * 1000) / 1000;
 const GRIDS = { h: Float32Array, drop: Float32Array, block: Float32Array, solid: Uint8Array, gate: Uint8Array, crack: Uint8Array, boulder: Uint8Array, keep: Uint8Array };
-const LISTS = ['decor', 'lights', 'emitters', 'interact', 'spawns', 'exits', 'breakables', 'caches', 'ambushes', 'labels', 'lodges', 'rounds', 'falls', 'houses', 'rocksInWater'];
+const LISTS = ['doors', 'decor', 'lights', 'emitters', 'interact', 'spawns', 'exits', 'breakables', 'caches', 'ambushes', 'labels', 'lodges', 'rounds', 'falls', 'houses', 'rocksInWater'];
 
 export class World {
   static MARGIN = 12;
@@ -46,7 +54,7 @@ export class World {
     this.boulder = new Uint8Array(n);
     this.keep = new Uint8Array(n);     // no trees here (paths, clearings)
     this.dyn = new Uint8Array(n);      // ambush barriers
-    this.lodges = []; this.rounds = []; this.falls = []; this.houses = [];
+    this.lodges = []; this.rounds = []; this.falls = []; this.houses = []; this.doors = [];
     this.gateClosed = false;
     this.decor = []; this.lights = []; this.emitters = []; this.interact = []; this.spawns = [];
     this.exits = []; this.entries = {}; this.breakables = []; this.caches = []; this.ambushes = []; this.arena = null; this.labels = [];
@@ -58,7 +66,7 @@ export class World {
     const g = {};
     for (const k of Object.keys(GRIDS)) g[k] = rle(Array.from(this[k], round3));
     g.surf = rle(this.surf); g.blockTex = rle(this.blockTex.map((v) => v || 0));
-    const o = { v: 1, id: this.id, name: this.name, W: this.W, H: this.H, seed: this.def.seed || 1337, music: this.music, env: this.env, wild: this.def.wild, marginTrees: this.def.marginTrees, grid: g, entries: this.entries, arena: this.arena };
+    const o = { v: 1, id: this.id, name: this.name, W: this.W, H: this.H, seed: this.def.seed || 1337, tier: this.def.tier || 0, music: this.music, env: this.env, wild: this.def.wild, marginTrees: this.def.marginTrees, grid: g, entries: this.entries, arena: this.arena };
     for (const k of LISTS) o[k] = JSON.parse(JSON.stringify(this[k].filter((d) => !d.margin)));
     return o;
   }
@@ -91,11 +99,11 @@ export class World {
     t.brazier = (x, z) => { t.D('brazier', x, z); const y = w.groundAt(x, z); t.L(x, y + 1.1, z, [1.0, 0.55, 0.22], 5.5, 0.25); w.emitters.push({ kind: 'flame', x, y: y + 0.95, z: z + 0.02, s: 1 }); t.solidAt(x, z); };
     t.treeAt = (x, z, kind) => {
       const v = Math.floor(R() * 3);
-      const f = kind === 'pine' ? 'tree_pine' + (v % 2) : kind === 'dead' ? 'tree_dead0' : kind === 'green' ? 'tree_green' + v : 'tree_ash' + v;
+      const f = kind === 'pine' ? 'tree_pine' + (v % 2) : kind === 'snow' ? 'tree_snow' + (v % 2) : kind === 'snowdead' ? 'tree_snowdead' : kind === 'dead' ? 'tree_dead0' : kind === 'green' ? 'tree_green' + v : 'tree_ash' + v;
       const d = t.D(f, x + 0.5 + (R() - 0.5) * 0.3, z + 0.6, { s: 0.95 + R() * 0.25, flip: R() < 0.5 });
       d.tree = true; d.tx = x; d.tz = z; w.solid[w.i(x, z)] = 1;
     };
-    const free = (x, z) => { if (!w.inb(x, z)) return false; const i = w.i(x, z); return !w.keep[i] && !w.solid[i] && !w.block[i] && !w.drop[i] && w.surf[i] !== 'water' && !['dirt', 'flagstone', 'logs', 'stairs', 'cobble'].includes(w.surf[i]); };
+    const free = (x, z) => { if (!w.inb(x, z)) return false; const i = w.i(x, z); return !w.keep[i] && !w.solid[i] && !w.block[i] && !w.drop[i] && !SURF[w.surf[i]]?.water && !['dirt', 'flagstone', 'logs', 'stairs', 'cobble'].includes(w.surf[i]); };
     t.forest = (x0, z0, x1, z1, dens, kinds = ['ash', 'ash', 'pine', 'dead']) => { for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (free(x, z) && R() < dens) t.treeAt(x, z, kinds[Math.floor(R() * kinds.length)]); };
     t.edgeTrees = (thick = 2, kinds) => { for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if ((x < thick || z < thick || x >= W - thick || z >= H - thick) && free(x, z)) t.treeAt(x, z, kinds[Math.floor(R() * kinds.length)]); };
     t.path = (pts, wd = 3, s = 'dirt') => {
@@ -129,6 +137,7 @@ export class World {
     t.cache = (id, x, z, loot) => { w.caches.push({ id, x, z, loot }); t.keep(x | 0, z | 0); };
     t.ambush = (a) => w.ambushes.push(a);
     t.label = (name, x0, z0, x1, z1) => w.labels.push({ name, x0, z0, x1, z1 });
+    t.door = (id, cells, hgt, tex, floor) => { w.doors.push({ id, cells, floor }); for (const [x, z] of cells) { t.blk(x, z, hgt, tex); t.keep(x, z); } };
     t.dress = (o = {}) => {
       // water's edge: reeds on the bank, lily pads on calm water, the odd rock in the current
       const isW = (x, z) => w.inb(x, z) && w.surf[w.i(x, z)] === 'water' && !w.block[w.i(x, z)];
@@ -182,7 +191,7 @@ export class World {
       const y = e.h, r = R();
       if (r < dens) {
         const k = kinds[Math.floor(R() * kinds.length)], v = Math.floor(R() * 3);
-        const f = k === 'pine' ? 'tree_pine' + (v % 2) : k === 'dead' ? 'tree_dead0' : k === 'green' ? 'tree_green' + v : 'tree_ash' + v;
+        const f = k === 'pine' ? 'tree_pine' + (v % 2) : k === 'snow' ? 'tree_snow' + (v % 2) : k === 'snowdead' ? 'tree_snowdead' : k === 'dead' ? 'tree_dead0' : k === 'green' ? 'tree_green' + v : 'tree_ash' + v;
         this.decor.push({ frame: f, x: x + 0.5 + (R() - 0.5) * 0.4, z: z + 0.6, y, s: 0.95 + R() * 0.3, flip: R() < 0.5, margin: true });
       } else if (r < dens + 0.12) this.decor.push({ frame: R() < 0.7 ? 'bush' + (R() < 0.5 ? 0 : 1) : 'rock' + (R() < 0.5 ? 0 : 1), x: x + 0.5, z: z + 0.6, y, s: 0.9 + R() * 0.3, flip: R() < 0.5, margin: true });
     }
@@ -206,7 +215,7 @@ export class World {
     const W = this.W, H = this.H, cx = clamp(x, 0, W - 1), cz = clamp(z, 0, H - 1), i = this.i(cx, cz);
     const d = Math.max(cx - x, x - cx, cz - z, z - cz);
     let s = this.surf[i];
-    const water = s === 'water', road = !water && ['dirt', 'cobble', 'flagstone', 'logs', 'planks', 'stairs', 'stone', 'stone2'].includes(s);
+    const water = !!SURF[s]?.water, road = !water && ['dirt', 'cobble', 'flagstone', 'logs', 'planks', 'stairs', 'stone', 'stone2'].includes(s);
     let h = this.h[i] - this.drop[i] * 0.5 + (this.block[i] > 0 && !road ? Math.min(this.block[i], 2) : 0);
     if (road) s = 'dirt';
     else if (!water && !SURF[s]) s = 'grass';
@@ -227,7 +236,7 @@ export class World {
   blocked(tx, tz) {
     if (!this.inb(tx, tz)) return true;
     const i = this.i(tx, tz);
-    return this.block[i] > 0 || this.solid[i] > 0 || this.dyn[i] > 0 || this.surf[i] === 'water' || (this.gate[i] && this.gateClosed);
+    return this.block[i] > 0 || this.solid[i] > 0 || this.dyn[i] > 0 || SURF[this.surf[i]]?.water || (this.gate[i] && this.gateClosed);
   }
   // can an entity of radius r stand at (x,z) coming from height curH?
   // Center decides the step (up to 0.45 up, or a drop of up to ~1 tile down); the
@@ -253,6 +262,11 @@ export class World {
       if (Math.abs(g - h) < 1.1 && this.canStand(px, pz, r, g)) return [px, pz, g];
     }
     return null;
+  }
+  // sealed doors (barrow door, the Old Ones' door): solid wall tiles until opened by a flag
+  openDoor(id) {
+    for (const d of this.doors) if (d.id === id) for (const [x, z] of d.cells) { const i = this.i(x, z); this.block[i] = 0; this.blockTex[i] = null; this.surf[i] = d.floor || 'stone2'; this.solid[i] = 0; }
+    this.decor = this.decor.filter((d) => d.door !== id);
   }
   breakBoulder() {
     for (let i = 0; i < this.W * this.H; i++) if (this.boulder[i]) { this.boulder[i] = 0; this.solid[i] = 0; }
@@ -313,7 +327,7 @@ export class World {
       if (bl > 0) {
         // box on top of ground
         const y0 = this.h[i], y1 = y0 + bl, tex = this.blockTex[i] || 'bricks';
-        quad([[x, y1, z + 1], [x + 1, y1, z + 1], [x + 1, y1, z], [x, y1, z]], [0, 1, 0], uvFull(T(tileVariant('bricksTop', x, z))), [1, 1, 1, 1]);
+        quad([[x, y1, z + 1], [x + 1, y1, z + 1], [x + 1, y1, z], [x, y1, z]], [0, 1, 0], uvFull(T(tileVariant({ basalt: 'basalt', iceCliff: 'snow', barrowStone: 'barrowStone', sealDoor: 'barrowStone' }[tex] || 'bricksTop', x, z))), [1, 1, 1, 1]);
         const sides = [[0, 1, [0, 0, 1]], [0, -1, [0, 0, -1]], [1, 0, [1, 0, 0]], [-1, 0, [-1, 0, 0]]];
         for (const [dx, dz, n] of sides) {
           const nx = x + dx, nz = z + dz;
@@ -338,9 +352,9 @@ export class World {
         return 1 - Math.min(c, 2) * 0.2;
       };
       const tex = T(tileVariant(s.top, x, z));
-      const kind = s.water ? 1 : 0;
+      const kind = s.lava ? 3 : s.water ? 1 : 0;
       let uv = uvFull(tex);
-      const wsh = (cx, cz) => { for (const [ax, az] of [[cx - 1, cz - 1], [cx, cz - 1], [cx - 1, cz], [cx, cz]]) { const e = this.inb(ax, az) ? this.surf[this.i(ax, az)] === 'water' && !this.block[this.i(ax, az)] : this.edge(ax, az).water; if (!e) return 2; } return 1; };
+      const wsh = (cx, cz) => { for (const [ax, az] of [[cx - 1, cz - 1], [cx, cz - 1], [cx - 1, cz], [cx, cz]]) { const e = this.inb(ax, az) ? this.surf[this.i(ax, az)] === this.surf[i] && !this.block[this.i(ax, az)] : this.edge(ax, az).s === this.surf[i]; if (!e) return 2; } return 1; };
       quad([[x, hs, z + 1], [x + 1, hs, z + 1], [x + 1, hn, z], [x, hn, z]], this.drop[i] ? [0, 0.7, -0.7] : [0, 1, 0], uv, kind ? [wsh(x, z + 1), wsh(x + 1, z + 1), wsh(x + 1, z), wsh(x, z)] : [ao(x, z + 1), ao(x + 1, z + 1), ao(x + 1, z), ao(x, z)], kind);
       // side faces toward lower neighbors
       const sides = [[0, 1], [0, -1], [1, 0], [-1, 0]];
@@ -386,8 +400,8 @@ export class World {
       if (this.inb(x, z)) continue;
       const e = this.edge(x, z), s = SURF[e.s] || SURF.grass, y = e.h;
       const fog = e.d > M - 3 ? 0.8 : 1;
-      const msh = (cx, cz) => { for (const [ax, az] of [[cx - 1, cz - 1], [cx, cz - 1], [cx - 1, cz], [cx, cz]]) { if (!(this.inb(ax, az) ? this.surf[this.i(ax, az)] === 'water' : this.edge(ax, az).water)) return 2; } return 1; };
-      quad([[x, y, z + 1], [x + 1, y, z + 1], [x + 1, y, z], [x, y, z]], [0, 1, 0], uvFull(T(tileVariant(s.top, x, z))), s.water ? [msh(x, z + 1), msh(x + 1, z + 1), msh(x + 1, z), msh(x, z)] : [fog, fog, fog, fog], s.water ? 1 : 0);
+      const msh = (cx, cz) => { for (const [ax, az] of [[cx - 1, cz - 1], [cx, cz - 1], [cx - 1, cz], [cx, cz]]) { if ((this.inb(ax, az) ? this.surf[this.i(ax, az)] : this.edge(ax, az).s) !== e.s) return 2; } return 1; };
+      quad([[x, y, z + 1], [x + 1, y, z + 1], [x + 1, y, z], [x, y, z]], [0, 1, 0], uvFull(T(tileVariant(s.top, x, z))), s.water ? [msh(x, z + 1), msh(x + 1, z + 1), msh(x + 1, z), msh(x, z)] : [fog, fog, fog, fog], s.lava ? 3 : s.water ? 1 : 0);
       for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
         const nx = x + dx, nz = z + dz;
         if (nx < -M || nz < -M || nx >= W + M || nz >= H + M) continue;

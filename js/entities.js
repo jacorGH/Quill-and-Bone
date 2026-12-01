@@ -117,6 +117,7 @@ export class Hero extends Ent {
       else if (inp.btn.power.pressed) g.usePower();
       else if (inp.btn.cast.pressed) g.castQuick();
     }
+    if (this.shield > 0) { this.shield -= dt; if (this.shield <= 0) g.floater(this.x, this.y + 2.1, this.z, 'Shell fades', '#a8c8a0'); }
     // ---- sprint (toggle): drains stamina while moving, ends when you stop, strike, dash or run dry
     if (inp.btn.run.pressed) {
       inp.btn.run.pressed = false;
@@ -300,6 +301,10 @@ export class Hero extends Ent {
     }
   }
   draw(R) {
+    if (this.shield > 0) { const t = this.g.time, a = Math.min(1, this.shield) * (0.35 + 0.1 * Math.sin(t * 8)); R.add.push(frames.ring, this.x, this.y + 0.05, this.z, { flat: 1, ay: 0.5, ax: 0.5, s: 1.0 + 0.05 * Math.sin(t * 5), em: 1, col: [0.5, 0.95, 0.6, a * 1.6] }); R.add.push(frames.glow, this.x, this.y + 0.9, this.z + 0.12, { ay: 0.5, s: 1.9, col: [0.5, 0.9, 0.6, a * 0.5], em: 1 }); }
+    this.drawHero(R);
+  }
+  drawHero(R) {
     super.draw(R);
     const id = this.g.state.equipped, w = this.weapon, el = this.weaponElem;
     const col = el !== 'none' ? [...ELEMENTS[el].color.map((c) => 0.7 + c * 0.5), 1] : [1, 1, 1, 1];
@@ -436,11 +441,13 @@ export class Enemy extends Ent {
     const d = (this.def = ENEMIES[type]);
     this.type = type; this.name = d.name; this.sprite = d.sprite; this.enemy = true;
     const lv = d.boss ? 1 : 1 + (g.state.level - 1) * 0.12;
-    this.maxHp = this.hp = Math.round(d.hp * lv); this.r = d.r; this.speed = d.speed; this.sideOnly = d.dirs === 'side'; this.scale = d.scale || 1;
+    // region tier: Act II lands are home to tougher, hungrier things
+    const tier = d.boss ? 0 : g.world?.def?.tier || 0; this.tier = tier;
+    this.maxHp = this.hp = Math.round(d.hp * lv * (1 + tier * 0.45)); this.r = d.r; this.speed = d.speed; this.sideOnly = d.dirs === 'side'; this.scale = d.scale || 1;
     this.home = { x, z }; this.state = 'idle'; this.stT = rand(0, 2); this.cd = rand(0.5, 1.5); this.fly = !!d.fly; this.hpShow = 0;
     this.face(0, 1);
   }
-  get dmg() { return this.def.dmg * (this.dmgMul || 1) * (1 + (this.g.state.level - 1) * (this.def.boss ? 0.04 : 0.1)); }
+  get dmg() { return this.def.dmg * (this.dmgMul || 1) * (1 + (this.tier || 0) * 0.3) * (1 + (this.g.state.level - 1) * (this.def.boss ? 0.04 : 0.1)); }
   update(dt) {
     const g = this.g;
     this.tickStatus(dt); if (this.dead) return;
@@ -493,7 +500,7 @@ export class Enemy extends Ent {
         if (this.target) this.face(this.target.x - this.x, this.target.z - this.z);
         if (this.stT >= wt) {
           this.state = 'attack'; this.stT = 0; this.hitDone = false;
-          if (AI === 'caster' && this.target) g.spawnProjectile('ember', this, this.target, this.dmg);
+          if (AI === 'caster' && this.target) g.spawnProjectile(this.def.shot || 'ember', this, this.target, this.dmg);
           if (AI === 'quiller' && this.target) { for (const a of [-0.28, 0, 0.28]) g.spawnQuill(this, Math.atan2(this.target.z - this.z, this.target.x - this.x) + a, this.dmg, 8); g.sound.sfx('swing', 0.6); }
           if (AI === 'brute') g.sound.sfx('swing', 0.7);
         }
@@ -553,7 +560,7 @@ export class Enemy extends Ent {
     }
   }
   frameName() {
-    if (this.type === 'wisp') { const k = animInfo('wisp_', 10); return `wisp_${Math.floor(this.animT * k.fps) % k.n}`; }
+    if (this.def.dirs === 'none') { const p = this.sprite + '_', k = animInfo(p, 10); return p + (Math.floor(this.animT * k.fps) % k.n); }
     return super.frameName();
   }
   tint() {
@@ -573,7 +580,10 @@ export class Enemy extends Ent {
       R.add.push(frames.glow, this.x, this.y + this.lift + 0.6 * sc, this.z + 0.05, { ay: 0.5, s: 1.3 * sc, col: [1, 0.8, 0.3, 0.22 + 0.08 * Math.sin(t * 5)], em: 1 });
       if (Math.random() < 0.12) this.g.fx.add({ x: this.x + rand(-0.5, 0.5) * sc, y: this.y + rand(0.1, 1) * sc, z: this.z + 0.1, vy: rand(0.6, 1.2), life: 0.7, frame: 'spark', s: 0.35, col: [1, 0.85, 0.35, 1] });
     }
-    if (this.def.emissive && !this.def.boss) R.add.push(frames.glow, this.x, this.y + this.lift + 0.75, this.z, { ay: 0.5, s: 0.9, col: [1, 0.45, 0.15, 0.5], em: 1 });
+    if (this.def.emissive && !this.def.boss) { const c = this.def.glow || [1, 0.45, 0.15]; R.add.push(frames.glow, this.x, this.y + this.lift + 0.75, this.z, { ay: 0.5, s: 0.9, col: [c[0], c[1], c[2], 0.5], em: 1 }); }
+    if (this.type === 'quillEater' && !this.dead) { const f = this.flip ? -1 : 1, t = this.g.time; for (const k of [0, 1]) R.add.push(frames.glow, this.x + f * (2.55 + k * 0.25), this.y + this.lift + 1.55 - k * 0.05, this.z + 0.12, { ay: 0.5, s: 0.32 + 0.06 * Math.sin(t * 7 + k), col: [1, 0.25, 0.15, 0.95], em: 1 }); R.add.push(frames.glow, this.x, this.y + 1.4, this.z - 0.1, { ay: 0.5, s: 3.2, col: [0.6, 0.15, 0.3, 0.12 + 0.05 * Math.sin(t * 2)], em: 1 }); }
+    if (this.type === 'barrowKing' && !this.dead) R.add.push(frames.glow, this.x, this.y + 3.6, this.z + 0.1, { ay: 0.5, s: 1.0, col: [0.65, 0.5, 1, 0.3 + 0.1 * Math.sin(this.g.time * 4)], em: 1 });
+    if (this.type === 'frostmane' && !this.dead && Math.random() < 0.25) this.g.fx.add({ x: this.x + rand(-1.5, 1.5), y: this.y + rand(0.5, 2.5), z: this.z + 0.1, vy: rand(-0.3, 0.3), life: 0.8, frame: 'spark', s: 0.35, col: [0.85, 0.95, 1, 0.9] });
     if (this.type === 'stormEagle') R.add.push(frames.glow, this.x, this.y + this.lift + 2.2, this.z - 0.1, { ay: 0.5, s: 2.4, col: [0.4, 0.75, 1, 0.16], em: 1 });
     if (this.type === 'cindermaw') R.add.push(frames.glow, this.x + (this.flip ? -1.5 : 1.5), this.y + 1.6, this.z + 0.1, { ay: 0.5, s: 0.9, col: [1, 0.5, 0.15, 0.35], em: 1 });
     if (this.type === 'thunderhide') R.add.push(frames.glow, this.x - (this.flip ? -0.6 : 0.6), this.y + 2.1 + this.lift, this.z + 0.1, { ay: 0.5, s: 1.6, col: [0.5, 0.85, 1, 0.22 + 0.1 * Math.sin(this.g.time * 6)], em: 1 });
@@ -777,6 +787,151 @@ export class Cindermaw extends Boss {
     if (a === 'pounce' || a === 'breath') return `cindermaw_side_${a}`;
     return super.frameName();
   }
+}
+
+// ---------------------------------------------------------------- ACT II GUARDIANS
+// shared: a ring of telegraphs round the target, then something lands on each
+function markRain(g, tgt, n, spread) { const out = []; for (let i = 0; i < n; i++) { const a = rand(0, TAU), r = i === 0 ? 0 : rand(1.2, spread); const x = tgt.x + Math.cos(a) * r, z = tgt.z + Math.sin(a) * r; out.push({ x, z }); g.fx.telegraph(x, g.world.groundAt(x, z), z, 1.0, 1.0); } return out; }
+function landRain(g, pts, dmg, elem, fxk) { for (const r of pts) { const y = g.world.groundAt(r.x, r.z); if (fxk === 'bolt') g.fx.skyBolt(r.x, y, r.z); else if (fxk === 'pillar') g.fx.pillar(r.x, y, r.z); else g.fx.explosion(r.x, y, r.z, elem, 1.1); for (const p of g.party) if (p.state !== 'down' && Math.hypot(p.x - r.x, p.z - r.z) < 1.1 + p.r) g.damage(p, dmg, { elem, kb: 3, src: { x: r.x, z: r.z }, chill: elem === 'frost' }); } }
+function coneHit(g, e, range, half, dmg, elem) { for (const p of g.party) { if (p.state === 'down') continue; const px = p.x - e.x, pz = p.z - e.z, pd = Math.hypot(px, pz); if (pd < range && (px * e.fx + pz * e.fz) / (pd || 1) > Math.cos(half)) g.damage(p, dmg, { src: e, elem, kb: 1, burn: elem === 'fire', chill: elem === 'frost' }); } }
+
+// Mossback, the Old Snapper (Reedwater Fen): bites, hides and spins, calls up geysers
+export class Mossback extends Boss {
+  constructor(g, x, z) { super(g, x, z, 'mossback'); }
+  onPhase2() { const g = this.g; g.sound.sfx('roar'); g.shake = 0.5; g.ui.toast('Mossback slams the water. Toads boil up from the reeds!', 'snapperPlate'); g.spawnEnemy('toad', this.x - 3, this.z + 2); g.spawnEnemy('toad', this.x + 3, this.z + 2); this.state = 'geyserW'; this.stT = 0; this.rain = markRain(g, g.hero, 6, 4); }
+  think(dt, tgt) {
+    const g = this.g; this.armor = 1;
+    switch (this.state) {
+      case 'idle': case 'chase': {
+        const d = this.chaseTo(tgt, dt, 2.4, 0.8);
+        if (this.cd <= 0) {
+          const opts = this.phase === 2 ? ['spin', 'geyser', 'spin', 'bite'] : ['bite', 'spin', 'geyser'];
+          let next = opts[this.pattern++ % opts.length]; if (d < 2.6 && next !== 'spin') next = 'bite';
+          this.state = next + 'W'; this.stT = 0;
+          if (next === 'geyser') { this.rain = markRain(g, tgt, this.phase === 2 ? 6 : 4, 3.8); g.sound.sfx('splash'); }
+          if (next === 'spin') { g.sound.sfx('stone'); }
+        }
+        break;
+      }
+      case 'biteW': this.anim = 'attack'; if (this.stT > 0.5) { g.enemyMelee(this, 2.8, 1.8, this.dmg * 1.2); g.sound.sfx('bite'); this.end(0.8); } break;
+      case 'spinW': this.anim = 'hide'; this.armor = 0.1; if (this.stT > 0.7) { const d = Math.hypot(tgt.x - this.x, tgt.z - this.z) || 1; this.sdx = (tgt.x - this.x) / d; this.sdz = (tgt.z - this.z) / d; this.state = 'spin'; this.stT = 0; this.hitSet = new Set(); this.bounces = this.phase === 2 ? 3 : 2; g.sound.sfx('rush'); } break;
+      case 'spin': {
+        this.anim = 'hide'; this.armor = 0.1; this.rot = (this.rot || 0) + dt * 16;
+        const ok = this.move(this.sdx * 9.5 * dt, this.sdz * 9.5 * dt);
+        if (Math.random() < 0.6) g.fx.dust(this.x, this.y, this.z);
+        for (const p of g.party) if (p.state !== 'down' && !this.hitSet.has(p) && this.dist(p) < this.r + p.r + 0.2) { this.hitSet.add(p); g.damage(p, this.dmg * 1.1, { src: this, kb: 8 }); }
+        if (!ok && this.bounces-- > 0) { const d = Math.hypot(tgt.x - this.x, tgt.z - this.z) || 1; this.sdx = (tgt.x - this.x) / d; this.sdz = (tgt.z - this.z) / d; this.hitSet.clear(); g.shake = 0.3; g.sound.sfx('stone'); }
+        else if (!ok || this.stT > 2.6) { this.rot = 0; this.st.stun = 1.4; g.sound.sfx('stone'); g.ui.toast('Mossback is dizzy — hit it now!', 'snapperPlate'); this.end(0.9); }
+        break;
+      }
+      case 'geyserW': this.anim = 'attack'; if (this.stT > 1.0) { landRain(g, this.rain, 13, 'frost', 'pillar'); g.sound.sfx('splash'); g.shake = 0.3; this.end(1.0); } break;
+      default: this.state = 'chase';
+    }
+  }
+  frameName() { return this.anim === 'hide' ? 'mossback_side_hide' : super.frameName(); }
+}
+
+// The Barrow King (the Barrow Hills): slams, bone spears, a whirling sweep, and the dead at his call
+export class BarrowKing extends Boss {
+  constructor(g, x, z) { super(g, x, z, 'barrowKing'); this.scale = 1; }
+  onPhase2() { const g = this.g; g.sound.sfx('roar'); g.shake = 0.6; g.ui.toast('"RISE." The Barrow King calls his household from the dark.', 'kingsbone'); this.state = 'summonW'; this.stT = 0; }
+  think(dt, tgt) {
+    const g = this.g;
+    switch (this.state) {
+      case 'idle': case 'chase': {
+        const d = this.chaseTo(tgt, dt, 1.8, this.phase === 2 ? 1.15 : 1);
+        if (this.cd <= 0) {
+          const opts = this.phase === 2 ? ['slam', 'spears', 'sweep', 'summon', 'spears', 'slam'] : ['slam', 'spears', 'sweep'];
+          let next = opts[this.pattern++ % opts.length]; if (d < 2.4 && next === 'spears') next = 'sweep';
+          this.state = next + 'W'; this.stT = 0;
+          if (next === 'slam') { this.face(tgt.x - this.x, tgt.z - this.z); this.sx = this.x + this.fx * 2; this.sz = this.z + this.fz * 2; g.fx.telegraph(this.sx, g.world.groundAt(this.sx, this.sz), this.sz, 2.4, 0.85); }
+          if (next === 'sweep') g.fx.telegraph(this.x, this.y, this.z, 3.0, 0.7);
+        }
+        break;
+      }
+      case 'slamW': this.anim = 'attack'; this.lift = Math.min(0.4, this.stT * 0.6); if (this.stT > 0.85) { this.lift = 0; g.shake = 0.6; g.sound.sfx('boom'); g.fx.shock(this.sx, this.y, this.sz, 2.4, [0.7, 0.55, 1]); g.fx.slam(this.sx, this.y, this.sz); for (const p of g.party) if (p.state !== 'down' && Math.hypot(p.x - this.sx, p.z - this.sz) < 2.4 + p.r) g.damage(p, this.dmg * 1.2, { src: { x: this.sx, z: this.sz }, kb: 7, elem: 'stone' }); this.end(this.phase === 2 ? 0.6 : 1.0); } break;
+      case 'spearsW': this.anim = 'cast'; this.face(tgt.x - this.x, tgt.z - this.z); if (this.stT > 0.6) { const a0 = Math.atan2(tgt.z - this.z, tgt.x - this.x), n = this.phase === 2 ? 7 : 5; for (let k = 0; k < n; k++) g.spawnQuill(this, a0 + (k - (n - 1) / 2) * 0.2, this.dmg * 0.7, 8.5, 'boneShard'); g.sound.sfx('twangBig'); this.end(1.0); } break;
+      case 'sweepW': this.anim = 'attack'; if (this.stT > 0.7) { for (const p of g.party) if (p.state !== 'down' && this.dist(p) < 3.0 + p.r) g.damage(p, this.dmg, { src: this, kb: 8 }); g.fx.shock(this.x, this.y, this.z, 3.0, [0.8, 0.7, 1]); g.sound.sfx('heavy'); this.end(0.8); } break;
+      case 'summonW': this.anim = 'cast'; if (this.stT > 1.0) { const n = g.enemies.filter((e) => !e.dead && e.summoned).length; if (n < 4) for (const s of [-1, 1]) { const m = g.spawnEnemy(this.phase === 2 && Math.random() < 0.5 ? 'bonecaptain' : 'bonewalker', this.x + s * 2.4, this.z + 1.6); m.summoned = true; } g.sound.sfx('roar', 0.5); this.end(1.2); } break;
+      default: this.state = 'chase';
+    }
+  }
+}
+
+// Frostmane (Frostcrown Pass): pounces, freezing breath, icicle falls, and a howl that brings the pack
+export class Frostmane extends Boss {
+  constructor(g, x, z) { super(g, x, z, 'frostmane'); }
+  onPhase2() { const g = this.g; this.state = 'howlW'; this.stT = 0; g.sound.sfx('roar'); g.shake = 0.6; g.ui.toast('Frostmane howls. The pack answers from the snow.', 'frostFang'); }
+  think(dt, tgt) {
+    const g = this.g, dx = tgt.x - this.x, dz = tgt.z - this.z, d = Math.hypot(dx, dz), sp = this.speed * (this.st.chill > 0 ? 0.6 : 1) * (this.phase === 2 ? 1.15 : 1);
+    switch (this.state) {
+      case 'idle': case 'chase': {
+        this.face(dx, dz); this.anim = 'walk'; if (d > 2.6) this.move((dx / d) * sp * dt, (dz / d) * sp * dt);
+        if (this.cd <= 0) {
+          const opts = this.phase === 2 ? ['pounce', 'breath', 'icicles', 'pounce', 'howl'] : ['pounce', 'breath', 'icicles'];
+          this.state = d < 2.6 ? 'biteW' : opts[this.pattern++ % opts.length] + 'W'; this.stT = 0;
+          if (this.state === 'pounceW') { this.tx = tgt.x; this.tz = tgt.z; g.fx.telegraph(this.tx, g.world.groundAt(this.tx, this.tz), this.tz, 1.9, 0.7); }
+          if (this.state === 'icicleW' || this.state === 'iciclesW') { this.rain = markRain(g, tgt, this.phase === 2 ? 8 : 5, 4.2); g.sound.sfx('frost'); }
+          if (this.state === 'breathW') g.fx.coneTele(this, 0.75);
+        }
+        break;
+      }
+      case 'biteW': this.anim = 'attack'; if (this.stT > 0.4) { g.enemyMelee(this, 2.8, 2.0, this.dmg); g.sound.sfx('bite'); this.end(0.7); } break;
+      case 'pounceW': this.anim = 'idle'; this.face(this.tx - this.x, this.tz - this.z); if (this.stT > 0.7) { this.state = 'pounce'; this.stT = 0; this.sx = this.x; this.sz = this.z; g.sound.sfx('roar', 0.6); } break;
+      case 'pounce': {
+        this.anim = 'attack'; const t = Math.min(1, this.stT / 0.45);
+        this.move(this.sx + (this.tx - this.sx) * t - this.x, this.sz + (this.tz - this.sz) * t - this.z); this.lift = Math.sin(t * Math.PI) * 2;
+        if (t >= 1) { this.lift = 0; g.shake = 0.5; g.sound.sfx('boom'); g.fx.explosion(this.x, this.y, this.z, 'frost', 1.6); for (const p of g.party) if (p.state !== 'down' && this.dist(p) < 2.0 + p.r) g.damage(p, this.dmg * 1.2, { src: this, kb: 7, elem: 'frost', chill: true }); this.end(this.phase === 2 ? 0.5 : 0.9); }
+        break;
+      }
+      case 'breathW': this.anim = 'attack'; if (this.stT > 0.75) { this.state = 'breath'; this.stT = 0; this.tick = 0; g.sound.sfx('frost'); } break;
+      case 'breath': this.anim = 'attack'; this.tick -= dt; g.fx.breath(this, [0.75, 0.92, 1]); if (this.tick <= 0) { this.tick = 0.22; coneHit(g, this, 6, 0.5, 6, 'frost'); } if (this.stT > 1.3) this.end(1.0); break;
+      case 'iciclesW': this.anim = 'idle'; if (this.stT > 1.0) { landRain(g, this.rain, 13, 'frost', 'boom'); g.sound.sfx('frost'); g.shake = 0.3; this.end(1.1); } break;
+      case 'howlW': this.anim = 'attack'; if (this.stT > 0.9) { g.fx.shock(this.x, this.y, this.z, 5, [0.7, 0.9, 1]); for (const p of g.party) if (p.state !== 'down' && this.dist(p) < 5 + p.r) g.damage(p, 8, { src: this, kb: 5, elem: 'frost', chill: true }); const n = g.enemies.filter((e) => !e.dead && e.summoned).length; if (n < 3) for (const s of [-1, 1]) { const m = g.spawnEnemy('frostwolf', this.x + s * 3, this.z + 2); m.summoned = true; } g.sound.sfx('roar'); this.end(1.0); } break;
+      default: this.state = 'chase';
+    }
+  }
+}
+
+// The Quill-Eater (the Ashen Maw): it ate the spirit-beasts' strength and fights with all of it
+export class QuillEater extends Boss {
+  constructor(g, x, z) { super(g, x, z, 'quillEater'); }
+  onPhase2() { const g = this.g; g.sound.sfx('roar'); g.shake = 1; g.R.post.flash = [1, 0.4, 0.3, 0.3]; g.ui.toast('The Quill-Eater splits its stolen quills. The ash begins to fall again.', 'quillStorm'); for (const k of ['ashhound', 'wisp']) g.spawnEnemy(k, this.x + rand(-4, 4), this.z + 3).summoned = true; this.state = 'volleyW'; this.stT = 0; }
+  think(dt, tgt) {
+    const g = this.g, rage = this.hp < this.maxHp * 0.2 ? 1.3 : 1;
+    if (rage > 1 && !this.raged) { this.raged = true; g.ui.toast('The Quill-Eater is desperate — it’s faster now!', 'quillStorm'); }
+    switch (this.state) {
+      case 'idle': case 'chase': {
+        const d = this.chaseTo(tgt, dt, 2.6, rage);
+        if (this.cd <= 0) {
+          const opts = this.phase === 2 ? ['volley', 'charge', 'breath', 'bolts', 'roll', 'volley', 'summon'] : ['volley', 'roll', 'breath', 'bolts'];
+          let next = opts[this.pattern++ % opts.length]; if (d < 2.8 && Math.random() < 0.5) next = 'swipe';
+          this.state = next + 'W'; this.stT = 0;
+          if (next === 'roll' || next === 'charge') { this.rdx = (tgt.x - this.x) / (d || 1); this.rdz = (tgt.z - this.z) / (d || 1); g.fx.lineTele(this.x, this.y, this.z, this.rdx, this.rdz, 10, 0.7); }
+          if (next === 'bolts') this.rain = markRain(g, tgt, this.phase === 2 ? 8 : 5, 4.4);
+          if (next === 'breath') g.fx.coneTele(this, 0.8);
+        }
+        break;
+      }
+      case 'swipeW': this.anim = 'attack'; if (this.stT > 0.45 / rage) { g.enemyMelee(this, 3.0, 2.6, this.dmg); g.sound.sfx('heavy'); this.end(0.7); } break;
+      case 'volleyW': this.anim = 'attack'; if (this.stT > 0.6 / rage) { const n = this.phase === 2 ? 22 : 16, off = rand(0, 1); for (let k = 0; k < n; k++) g.spawnQuill(this, off + (k / n) * TAU, this.dmg * 0.6, 7.5); if (this.phase === 2) setTimeout(() => { if (!this.dead) for (let k = 0; k < n; k++) g.spawnQuill(this, off + 0.14 + (k / n) * TAU, this.dmg * 0.6, 6.5); }, 380); g.sound.sfx('twangBig'); this.end(1.0 / rage); } break;
+      case 'rollW': case 'chargeW': this.anim = this.state === 'rollW' ? 'roll' : 'walk'; this.face(this.rdx, this.rdz); if (this.stT > 0.7 / rage) { this.state = this.state === 'rollW' ? 'roll' : 'charge'; this.stT = 0; this.hitSet = new Set(); g.sound.sfx('rush'); } break;
+      case 'roll': case 'charge': {
+        const roll = this.state === 'roll'; this.anim = roll ? 'roll' : 'walk'; if (roll) this.rot = (this.rot || 0) + dt * 12 * (this.flip ? 1 : -1); else this.animT += dt * 2;
+        const ok = this.move(this.rdx * (roll ? 9 : 11) * rage * dt, this.rdz * (roll ? 9 : 11) * rage * dt);
+        if (Math.random() < 0.7) g.fx.dust(this.x, this.y, this.z);
+        for (const p of g.party) if (p.state !== 'down' && !this.hitSet.has(p) && this.dist(p) < this.r + p.r + 0.3) { this.hitSet.add(p); g.damage(p, this.dmg * 1.25, { src: this, kb: 9, elem: roll ? 'none' : 'storm' }); }
+        if (!ok || this.stT > 1.1) { this.rot = 0; if (!ok) { g.shake = 0.6; g.sound.sfx('boom'); this.st.stun = 1.2; } this.end(0.7 / rage); }
+        break;
+      }
+      case 'breathW': this.anim = 'attack'; if (this.stT > 0.8 / rage) { this.state = 'breath'; this.stT = 0; this.tick = 0; g.sound.sfx('fire'); } break;
+      case 'breath': this.anim = 'attack'; this.tick -= dt; g.fx.breath(this, [1, 0.35, 0.2]); if (this.tick <= 0) { this.tick = 0.22; coneHit(g, this, 6.5, 0.55, 6, 'fire'); } if (this.stT > 1.4) this.end(1.0 / rage); break;
+      case 'boltsW': this.anim = 'attack'; if (this.stT > 1.0 / rage) { landRain(g, this.rain, 14, 'storm', 'bolt'); g.sound.sfx('jolt'); g.shake = 0.4; this.end(1.0 / rage); } break;
+      case 'summonW': this.anim = 'attack'; if (this.stT > 0.8) { const n = g.enemies.filter((e) => !e.dead && e.summoned).length; if (n < 3) g.spawnEnemy(Math.random() < 0.5 ? 'ashhound' : 'wisp', this.x + rand(-4, 4), this.z + 3).summoned = true; this.end(0.8); } break;
+      default: this.state = 'chase';
+    }
+  }
+  frameName() { return this.anim === 'roll' ? 'quillEater_side_roll' : super.frameName(); }
 }
 
 // ---------------------------------------------------------------- PROJECTILES / PICKUPS

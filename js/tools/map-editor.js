@@ -21,7 +21,7 @@ addEventListener('beforeunload', (e) => { if (unsaved) { e.preventDefault(); e.r
 
 const defOf = (id) => {
   const b = edits[id];
-  if (b) return { id: b.id, name: b.name, W: b.W, H: b.H, seed: b.seed, env: b.env, music: b.music, wild: b.wild, marginTrees: b.marginTrees, baked: b };
+  if (b) return { id: b.id, name: b.name, W: b.W, H: b.H, seed: b.seed, tier: b.tier, tier: b.tier, env: b.env, music: b.music, wild: b.wild, marginTrees: b.marginTrees, baked: b };
   return CODE[id];
 };
 const regionIds = () => [...new Set([...Object.keys(CODE), ...Object.keys(edits)])];
@@ -235,7 +235,7 @@ function paint(x, z, first) {
       if (opt.treeMode === 'remove') { if (has) { w.decor.splice(w.decor.indexOf(has), 1); w.solid[i] = 0; decorChanged = true; } continue; }
       if (has || w.solid[i] || w.block[i] || ROAD.has(w.surf[i]) || Math.random() > opt.treeDen) continue;
       const R = Math.random, kind = opt.treeKind === 'mix' ? ['ash', 'green', 'pine', 'green'][Math.floor(R() * 4)] : opt.treeKind;
-      const frame = kind === 'pine' ? 'tree_pine' + Math.floor(R() * 2) : kind === 'dead' ? 'tree_dead0' : `tree_${kind}${Math.floor(R() * 3)}`;
+      const frame = kind === 'pine' ? 'tree_pine' + Math.floor(R() * 2) : kind === 'snow' ? 'tree_snow' + Math.floor(R() * 2) : kind === 'snowdead' ? 'tree_snowdead' : kind === 'dead' ? 'tree_dead0' : `tree_${kind}${Math.floor(R() * 3)}`;
       const tx = cx + 0.5 + (R() - 0.5) * 0.3, tz = cz + 0.6 + (R() - 0.5) * 0.2;
       w.decor.push({ frame, x: tx, z: tz, y: w.groundAt(tx, tz), s: 0.9 + R() * 0.3, flip: R() < 0.5, tree: true, tx: cx, tz: cz }); w.solid[i] = 1; decorChanged = true;
     }
@@ -262,7 +262,7 @@ function place(x, z) {
     case 'node': w.interact.push(s = { type: 'node', x: sx, z: sz, item: p.item }); s = { kind: 'interact', ref: s }; break;
     case 'chest': w.interact.push(s = { type: 'chest', x: sx, z: sz, id: w.id + '_' + rid(), loot: { quill: 6, berry: 1 } }); s = { kind: 'interact', ref: s }; break;
     case 'npc': w.interact.push(s = { type: 'npc', x: sx, z: sz, id: 'npc_' + rid(), sprite: p.sprite || 'villager', name: 'Stranger', lines: ['The wind is restless today.'], wander: false }); s = { kind: 'interact', ref: s }; break;
-    case 'sign': w.interact.push(s = { type: 'sign', x: sx, z: sz, text: 'A carved post.' }); w.decor.push({ frame: 'sign', x: sx, z: sz, y, s: 1, flip: false }); renderDecor(); s = { kind: 'interact', ref: s }; break;
+    case 'sign': w.interact.push(s = { type: 'sign', x: sx, z: sz, text: 'A carved post.' }); s = { kind: 'interact', ref: s }; break;
     case 'tome': w.interact.push(s = { type: 'tome', x: sx, z: sz, formula: 'fireball' }); s = { kind: 'interact', ref: s }; break;
     case 'campfire': { w.addCampfire(sx, sz, true, w.id + '_' + rid()); s = { kind: 'interact', ref: w.interact[w.interact.length - 1] }; renderDecor(); break; }
     case 'spawn': w.spawns.push(s = { type: p.type, x: sx, z: sz }); s = { kind: 'spawn', ref: s }; break;
@@ -355,11 +355,11 @@ function buildOpts() {
   if (tool === 'select') add(el('button', { class: 'small', onclick: openInspector, disabled: !sel }, 'Inspect'), el('button', { class: 'small', disabled: !sel, onclick: duplicateSel }, 'Duplicate'), el('button', { class: 'small danger', disabled: !sel, onclick: () => { if (!sel) return; pushUndo(); removeSel(sel); sel = null; renderDecor(); draw(); buildOpts(); } }, 'Delete'), el('button', { class: 'small', onclick: openSettings }, 'Region settings'), el('button', { class: 'small', onclick: checkRegion }, 'Check'));
   if (tool === 'ground') add(brushSeg(), el('span', { class: 'lbl' }, 'surface'), selectOf('surf', Object.keys(SURF).filter((s) => s !== 'water')));
   if (tool === 'height') add(brushSeg(), seg('', 'hmode', [['raise', 'Raise'], ['lower', 'Lower'], ['set', 'Set'], ['level', 'Level']]), opt.hmode === 'set' ? el('input', { type: 'number', step: 0.5, value: opt.hval, onchange: (e) => (opt.hval = +e.target.value) }) : null);
-  if (tool === 'cliff') add(brushSeg(), el('span', { class: 'lbl' }, 'height'), selectOf('cliffH', [0, 0.5, 1, 1.5, 2, 3, 4].map((v) => [v, v === 0 ? 'none' : String(v)])), el('span', { class: 'lbl' }, 'look'), selectOf('cliffTex', ['cliff', 'bricks', 'wood', 'plaster', 'logs', 'stone'].filter((n) => tAtlas.frames[n])));
+  if (tool === 'cliff') add(brushSeg(), el('span', { class: 'lbl' }, 'height'), selectOf('cliffH', [0, 0.5, 1, 1.5, 2, 3, 4].map((v) => [v, v === 0 ? 'none' : String(v)])), el('span', { class: 'lbl' }, 'look'), selectOf('cliffTex', ['cliff', 'bricks', 'wood', 'plaster', 'logs', 'stone', 'basalt', 'iceCliff', 'barrowStone'].filter((n) => tAtlas.frames[n])));
   if (tool === 'water') add(brushSeg(), seg('', 'water', [['add', 'Add'], ['remove', 'Remove']]));
   if (tool === 'ramp') add(brushSeg(), seg('', 'ramp', [['on', 'Ramp'], ['off', 'Flat']]));
   if (tool === 'collide') add(brushSeg(), seg('', 'collide', [['on', 'Block'], ['off', 'Clear']]));
-  if (tool === 'trees') add(brushSeg(), seg('', 'treeMode', [['add', 'Add'], ['remove', 'Remove']]), el('span', { class: 'lbl' }, 'kind'), selectOf('treeKind', ['mix', 'green', 'ash', 'pine', 'dead']), el('span', { class: 'lbl' }, 'density'), selectOf('treeDen', [[0.2, 'light'], [0.5, 'medium'], [0.9, 'dense']]));
+  if (tool === 'trees') add(brushSeg(), seg('', 'treeMode', [['add', 'Add'], ['remove', 'Remove']]), el('span', { class: 'lbl' }, 'kind'), selectOf('treeKind', ['mix', 'green', 'ash', 'pine', 'dead', 'snow', 'snowdead']), el('span', { class: 'lbl' }, 'density'), selectOf('treeDen', [[0.2, 'light'], [0.5, 'medium'], [0.9, 'dense']]));
   if (tool === 'erase') add(brushSeg());
   if (tool === 'place') {
     const p = opt.place, lab = p.kind === 'decor' ? p.frame : p.kind === 'node' ? 'node: ' + p.item : p.kind === 'spawn' ? 'enemy: ' + p.type : p.kind === 'npc' ? 'NPC: ' + p.sprite : p.kind;
@@ -486,7 +486,7 @@ $('#bNewReg').onclick = async () => {
     { key: 'W', label: 'Width (tiles)', type: 'number', value: 48 }, { key: 'H', label: 'Height (tiles)', type: 'number', value: 40 },
     { key: 'surf', label: 'Ground', type: 'select', options: Object.keys(SURF).filter((s) => s !== 'water'), value: 'grass' },
     { key: 'env', label: 'Light', type: 'select', options: Object.keys(ENV), value: 'camp' },
-    { key: 'music', label: 'Music', type: 'select', options: ['wild', 'village', 'ruins'], value: 'wild' },
+    { key: 'music', label: 'Music', type: 'select', options: ['wild', 'village', 'ruins', 'fen', 'frost', 'maw'], value: 'wild' },
   ], { ok: 'Create', note: 'Then add an Exit (Area tool) on an edge, and a matching exit in the region you come from.' });
   if (!r) return;
   const id = r.id.trim(); if (!/^[a-zA-Z][a-zA-Z0-9]*$/.test(id) || defOf(id)) return toast('Pick a new id: letters and numbers');
@@ -498,7 +498,7 @@ async function openSettings() {
   const w = world, envName = Object.entries(ENV).find(([, v]) => JSON.stringify(v) === JSON.stringify(w.env))?.[0] || 'camp';
   const r = await form('Region settings', [
     { key: 'name', label: 'Name', value: w.name }, { key: 'W', label: 'Width', type: 'number', value: w.W }, { key: 'H', label: 'Height', type: 'number', value: w.H },
-    { key: 'env', label: 'Light', type: 'select', options: Object.keys(ENV), value: envName }, { key: 'music', label: 'Music', type: 'select', options: ['wild', 'village', 'ruins'], value: w.music },
+    { key: 'env', label: 'Light', type: 'select', options: Object.keys(ENV), value: envName }, { key: 'music', label: 'Music', type: 'select', options: ['wild', 'village', 'ruins', 'fen', 'frost', 'maw'], value: w.music },
     { key: 'wild', label: 'Wild ground (beyond the edge)', type: 'select', options: Object.keys(SURF).filter((s) => s !== 'water'), value: w.def.wild || 'grass' },
     { key: 'trees', label: 'Edge forest trees (comma list: ash, green, pine, dead)', value: (w.def.marginTrees || ['ash', 'pine', 'green']).join(', ') },
   ], { ok: 'Apply', note: 'Resizing keeps the top-left corner; things outside the new size are dropped.' });
@@ -529,7 +529,7 @@ function checkRegion() {
   }
   for (const id of regionIds()) { if (id === w.id) continue; let wd; try { wd = id === w.id ? w : new World(defOf(id)); } catch { continue; } if (wd.exits.some((e) => e.to === w.id) && !w.exits.some((e) => e.to === id)) out.push(`${wd.name} has a road here, but there's no road back to it.`); }
   const ids = new Set(); for (const i of w.interact) if (i.id && ['npc', 'chest'].includes(i.type)) { if (ids.has(i.id)) out.push(`Two things share the id "${i.id}".`); ids.add(i.id); }
-  for (const i of w.interact) if (i.type === 'npc' && !i.lines?.length && !['elder', 'willow', 'smith', 'hunter', 'trader', 'kid', 'villager', 'villager2', 'fisher'].includes(i.id)) out.push(`NPC ${i.name || i.id} has nothing to say.`);
+  for (const i of w.interact) if (i.type === 'npc' && !i.lines?.length && !['elder', 'willow', 'smith', 'hunter', 'trader', 'kid', 'villager', 'villager2', 'fisher', 'cattail', 'moss', 'larkspur'].includes(i.id)) out.push(`NPC ${i.name || i.id} has nothing to say.`);
   for (const s of w.spawns) { const t = w.i(Math.floor(s.x), Math.floor(s.z)); if (w.solid[t] || w.block[t] > 0.5) out.push(`${s.type} at ${s.x.toFixed(1)}, ${s.z.toFixed(1)} starts inside a wall.`); }
   form(out.length ? `${out.length} thing${out.length > 1 ? 's' : ''} to look at` : 'All good', [], { ok: 'OK', note: out.length ? out.join('\n') : 'Exits, arrival points, ids and spawns look fine.' }).then(() => {});
   if (out.length) setTimeout(() => { const n = $('.modal .box .dim'); if (n) n.style.whiteSpace = 'pre-line'; }, 0);

@@ -8,6 +8,10 @@ export const ENV = {
   ruins: { amb: [0.4, 0.36, 0.42], sun: [0.95, 0.72, 0.6], fog: [0.36, 0.28, 0.3] },
   hill: { amb: [0.54, 0.5, 0.54], sun: [1.18, 0.9, 0.66], fog: [0.66, 0.56, 0.56] },
   sky: { amb: [0.5, 0.5, 0.58], sun: [1.12, 0.92, 0.76], fog: [0.6, 0.62, 0.72] },
+  fen: { amb: [0.42, 0.5, 0.5], sun: [0.95, 0.92, 0.78], fog: [0.42, 0.55, 0.52] },
+  barrow: { amb: [0.36, 0.33, 0.46], sun: [0.8, 0.68, 0.78], fog: [0.3, 0.27, 0.4] },
+  frost: { amb: [0.44, 0.48, 0.58], sun: [0.86, 0.84, 0.9], fog: [0.56, 0.62, 0.74] },
+  maw: { amb: [0.44, 0.34, 0.36], sun: [0.62, 0.42, 0.36], fog: [0.24, 0.11, 0.1] },
 };
 const ellipse = (x, z, cx, cz, rx, rz) => Math.hypot((x + 0.5 - cx) / rx, (z + 0.5 - cz) / rz);
 
@@ -22,6 +26,8 @@ export const REGIONS = {
       t.exit(23, 0, 28, 0.7, 'ashwood', 'south'); t.entry('north', 25.5, 2.4);
       t.exit(W - 0.7, 19, W, 23.5, 'hornhill', 'west'); t.entry('east', W - 2.6, 21.2);
       t.entry('start', 25.5, 34);
+      t.exit(23, H - 0.7, 28, H, 'fen', 'north'); t.entry('south', 25.5, H - 2.6); t.path([[25.5, 36], [25.5, H]], 2, 'dirt');
+      t.I('sign', 27.4, H - 3.6, { text: 'South: the Reedwater Fen. Keep to the boardwalks, and don’t follow the lights.' });
       t.path([[25.5, 0], [25.5, 7], [25.5, 19]], 3, 'flagstone');
       t.path([[29, 22], [40, 21.3], [W, 21.2]], 3, 'dirt');
       t.clear(25.5, 22.5, 5, 4.4, (x, z) => (ellipse(x, z, 25.5, 22.5, 5, 4.4) < 0.55 ? 'dirt' : 'flagstone'), 0);
@@ -69,6 +75,9 @@ export const REGIONS = {
       t.D('statue', 31.5, 6.6); t.solidAt(31, 6); t.D('statue', 40.5, 6.6, { flip: true }); t.solidAt(40, 6);
       t.exit(33, 0, 39, 0.7, 'cliffs', 'south'); t.entry('north', 36, 2.6);
       t.exit(33, H - 0.7, 39, H, 'village', 'north'); t.entry('south', 36, H - 2.6);
+      t.exit(0, 39, 0.7, 43.5, 'barrows', 'east'); t.entry('west', 2.6, 41.2);
+      t.path([[24, 30.5], [21, 36], [14, 40.5], [6, 41.2], [0, 41.2]], 2, 'dirt');
+      t.I('sign', 4.6, 39.4, { text: 'West: the Barrow Hills, where the Old Ones’ kings are buried. The Hollow came from there.' });
       // trails
       t.path([[36, H], [36, 56], [32, 50], [37, 42], [34, 34], [38, 25], [36, 16], [36, 10.5]], 3, 'dirt');
       t.path([[34, 31], [24, 30.5], [20, 30]], 3, 'dirt');
@@ -135,7 +144,10 @@ export const REGIONS = {
       t.S('cindermaw', 28, 7);
       w.arena = { boss: 'cindermaw', zMax: 14.6, flame: { x0: 26, x1: 30, z: 16.5 }, comp: { x: 28, z: 13.6 } };
       t.label('Cinder Hollow', 12, 0, 44, 16);
-      t.D('banner', 24.4, 16.95); t.D('banner', 31.6, 16.95); t.torch(23.5, 17.6); t.torch(32.5, 17.6);
+      // the Old Ones' door, sealed by three seals; behind it the Ashen Maw
+      t.door('oldOnes', [[26, 0], [27, 0], [28, 0], [29, 0]], 2.6, 'sealDoor', 'cinders');
+      t.I('sealdoor', 28, 1.5, { door: 'oldOnes' }); t.exit(26, 0, 30, 0.7, 'maw', 'south'); t.entry('maw', 28, 3.2);
+      t.D('banner', 24.4, 17.35); t.D('banner', 31.6, 17.35, { flip: true }); t.torch(23.5, 17.6); t.torch(32.5, 17.6);
       // the alcove behind the fused wall (east)
       for (let z = 20; z <= 32; z++) t.blk(44, z, 2.0);
       for (let x = 44; x < W - 1; x++) { t.blk(x, 20, 2.0); t.blk(x, 32, 2.0); }
@@ -210,6 +222,9 @@ export const REGIONS = {
       for (let z = 0; z < 50; z++) for (const x of [0, 1, W - 2, W - 1]) t.blk(x, z, z < 18 ? 2.6 : 2.2, 'cliff');
       for (let x = 0; x < W; x++) { t.blk(x, 0, 2.6, 'cliff'); t.blk(x, 1, 2.2 + (x % 3) * 0.3, 'cliff'); }
       t.exit(25, H - 0.7, 31, H, 'hornhill', 'north'); t.entry('south', 28, H - 2.6);
+      for (let x = 34; x <= 38; x++) for (const z of [0, 1]) { w.block[w.i(x, z)] = 0; t.set(x, z, 'stone', 3); }
+      t.exit(34, 0, 39, 0.7, 'frost', 'south'); t.entry('north', 36.5, 2.8); t.path([[27, 16], [33, 9], [36.5, 3], [36.5, 0]], 2, 'stone2');
+      t.I('sign', 34.4, 4.4, { text: 'North: Frostcrown Pass. Larkspur keeps a fire at the foot of the climb.' });
       t.stairs(22, 23, 50, 1); t.stairs(32, 33, 34, 2); t.stairs(26, 27, 18, 3);
       const lvAt = (z) => (z >= 50 ? 0 : z >= 34 ? 1 : z >= 18 ? 2 : 3);
       // the Skyfall river: wobbles a little on each terrace, then opens into a lily pool at the bottom
@@ -263,13 +278,175 @@ export const REGIONS = {
       t.dress({ tufts: 0.35, flowers: 0.05 });
     },
   },
+  // ------------------------------------------------------------------ ACT II: REEDWATER FEN
+  fen: {
+    id: 'fen', name: 'Reedwater Fen', W: 64, H: 60, seed: 61, tier: 1, wild: 'marsh', marginTrees: ['green', 'dead', 'green'], env: ENV.fen, music: 'fen',
+    build(t) {
+      const { R, W, H, w } = t;
+      const n = (x, z) => Math.sin(x * 0.27 + 1.1) + Math.sin(z * 0.23 + 0.4) + Math.sin((x + z) * 0.13) * 0.8 + Math.sin((x - z) * 0.31) * 0.5;
+      for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const v = n(x, z); t.set(x, z, v > 0.75 && z > 5 ? 'water' : v > 0.45 ? 'mud' : R() < 0.3 ? 'marsh' : 'grass2', v > 0.75 && z > 5 ? WATER_H : 0); }
+      const island = (cx, cz, rx, rz, s = 'marsh', clear = 0.45) => { for (let z = Math.floor(cz - rz - 1); z <= cz + rz + 1; z++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) if (w.inb(x, z) && ellipse(x, z, cx, cz, rx, rz) < 1) { t.set(x, z, ellipse(x, z, cx, cz, rx, rz) < 0.6 ? s : 'mud', 0); if (ellipse(x, z, cx, cz, rx, rz) < clear) t.keep(x, z); } };
+      // boardwalks: plank decks laid over the water
+      const walk = (pts) => { for (let k = 0; k < pts.length - 1; k++) { const [ax, az] = pts[k], [bx, bz] = pts[k + 1], m = Math.ceil(Math.hypot(bx - ax, bz - az) * 3); for (let j = 0; j <= m; j++) { const px = ax + ((bx - ax) * j) / m, pz = az + ((bz - az) * j) / m; for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) { const x = Math.floor(px + dx * 0.6), z = Math.floor(pz + dz * 0.6); if (!w.inb(x, z)) continue; const i = w.i(x, z); if (w.surf[i] === 'water') { w.surf[i] = 'planks'; w.h[i] = 0; } w.keep[i] = 1; } } } };
+      for (let z = 0; z < 6; z++) for (let x = 24; x < 40; x++) t.set(x, z, R() < 0.4 ? 'marsh' : 'grass2', 0);
+      island(32, 4, 6, 4, 'grass2'); island(22, 16, 5, 4); island(48, 30, 6, 5, 'grass2'); island(12, 44, 5.5, 4.5); island(31, 50, 8, 6, 'marsh', 0.95); island(14, 28, 4, 3.5); island(52, 50, 4, 3.5);
+      walk([[32, 0], [32, 8], [22, 16]]); walk([[22, 16], [14, 28], [12, 44]]); walk([[14, 28], [24, 38], [31, 50]]); walk([[32, 8], [44, 18], [48, 30]]); walk([[48, 30], [52, 42], [52, 50]]); walk([[52, 50], [38, 50]]);
+      t.exit(29, 0, 35, 0.7, 'village', 'south'); t.entry('north', 32, 2.6);
+      t.campfire(24, 15.4, true, 'fen'); t.label('Reedwater Fen', 0, 0, W, H);
+      // Cattail's island: a hermit, a hut on stilts and a canoe
+      t.D('hut', 46.5, 27.4); t.solidAt(46, 27); t.solidAt(47, 27); t.D('dryingRack', 51.2, 28.4); t.solidAt(51, 28); t.D('canoe', 50.2, 33.6, { s: 1.1 }); t.solidAt(50, 33);
+      t.I('npc', 48.4, 29.8, { id: 'cattail', sprite: 'villager', name: 'Cattail' }); t.label('Cattail’s Island', 42, 25, 55, 35);
+      t.I('chest', 52.4, 51.4, { id: 'fenHollow', loot: { heartRoot: 1, amber: 2, reedFiber: 2 } });
+      // Mossback's shallows (south)
+      t.S('mossback', 31, 51.5); t.label('Mossback’s Shallows', 22, 43, 40, 58);
+      for (const [x, z] of [[25.5, 47.5], [36.6, 54.2], [27.4, 55.0]]) { t.D('rock1', x, z, { s: 1.3 }); t.solidAt(x, z); }
+      // the Sunken Ring (ambush)
+      for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2; t.D('stele' + (k % 2), 12 + Math.cos(a) * 4.6, 44 + Math.sin(a) * 3.7); }
+      t.ambush({ id: 'sunkenRing', cx: 12, cz: 44, rx: 4.6, rz: 3.6, waves: [[['toad', 10, 43], ['toad', 14, 45], ['fenwisp', 12, 41.5]], [['bogback', 10, 45], ['toad', 14, 42], ['fenwisp', 12, 46.5], ['toad', 12, 43]]], loot: { reedFiber: 3, amber: 2, herb: 2 } });
+      t.label('The Sunken Ring', 6, 39, 18, 50);
+      for (const [x, z] of [[20.5, 18.4], [15.6, 30.2], [47.0, 32.5], [11.0, 46.6], [44.5, 18.6], [53.4, 48.6]]) t.node('reedFiber', x, z);
+      t.node('herb', 26.4, 13.2); t.node('water', 34.6, 5.4); t.node('clay', 13.2, 26.4); t.node('amber', 50.6, 52.6);
+      for (const [k, x, z] of [['toad', 20, 20], ['toad', 30, 12], ['fenwisp', 40, 22], ['toad', 16, 30], ['bogback', 47, 34], ['fenwisp', 22, 37], ['toad', 52, 44], ['fenwisp', 36, 46], ['bogback', 12, 34]]) t.S(k, x, z);
+      t.cache('fn1', 13.5, 29.5, { reedFiber: 2, quill: 8 }); t.cache('fn2', 53.5, 51.5, { amber: 2, berry: 2 });
+      for (const [x, z] of [[33.4, 3.2], [34.2, 3.8], [23.4, 18.2], [49.6, 25.6]]) t.pot(x, z);
+      t.forest(0, 0, W - 1, H - 1, 0.05, ['green', 'dead', 'green']); t.edgeTrees(2, ['green', 'dead', 'green']);
+      for (let k = 0; k < 40; k++) { const x = R() * W, z = R() * H, i = w.i(x | 0, z | 0); if (w.surf[i] !== 'water' && !w.keep[i] && !w.solid[i]) t.D('mushroom' + (R() < 0.5 ? 1 : 0), x, z); }
+      for (let k = 0; k < 18; k++) t.tall(4 + R() * (W - 8), 6 + R() * (H - 10));
+      t.dress({ tufts: 0.15, lilies: 0.14, reeds: 0.45 });
+    },
+  },
+
+  // ------------------------------------------------------------------ ACT II: THE BARROW HILLS
+  barrows: {
+    id: 'barrows', name: 'The Barrow Hills', W: 60, H: 58, seed: 71, tier: 2, wild: 'ashgrass', marginTrees: ['dead', 'dead', 'pine'], env: ENV.barrow, music: 'ruins',
+    build(t) {
+      const { R, W, H, w } = t;
+      for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) t.set(x, z, R() < 0.2 ? 'ashgrass2' : R() < 0.15 ? 'grass2' : 'ashgrass', 0);
+      t.exit(W - 0.7, 26, W, 30.5, 'ashwood', 'west'); t.entry('east', W - 2.6, 28.2);
+      t.label('The Barrow Hills', 0, 0, W, H);
+      // three barrow mounds, each with a cold brazier on top and a stair cut in its south face
+      const mound = (cx, cz, R0, id) => {
+        for (let z = Math.floor(cz - R0 - 1); z <= cz + R0 + 1; z++) for (let x = Math.floor(cx - R0 - 1); x <= cx + R0 + 1; x++) if (w.inb(x, z) && Math.hypot(x + 0.5 - cx, z + 0.5 - cz) < R0) t.set(x, z, R() < 0.3 ? 'grass2' : 'grass', 1);
+        t.stairs(Math.floor(cx) - 1, Math.floor(cx), Math.floor(cz + R0 - 0.5), 1);
+        t.I('brazier', cx, cz - 0.4, { id, door: 'barrow' });
+        for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + 0.4; if (Math.sin(a) > 0.75) continue; const x = cx + Math.cos(a) * (R0 + 1.1), z = cz + Math.sin(a) * (R0 + 1.1); t.D('stele' + (k % 2), x, z); t.solidAt(x, z); }
+      };
+      mound(14, 40, 4.2, 'bz1'); mound(46, 42, 4.2, 'bz2'); mound(30, 28, 4.6, 'bz3');
+      t.label('The East Barrow', 40, 35, 54, 50); t.label('The West Barrow', 6, 33, 22, 48); t.label('The Great Barrow', 22, 20, 38, 35);
+      // the King's tomb (north): a walled hall behind a sealed door
+      for (let x = 17; x <= 43; x++) { t.blk(x, 2, 2.6, 'barrowStone'); if (x < 28 || x > 31) t.blk(x, 17, 2.4, 'barrowStone'); }
+      for (let z = 2; z <= 17; z++) { t.blk(17, z, 2.6, 'barrowStone'); t.blk(43, z, 2.6, 'barrowStone'); }
+      for (let z = 3; z <= 16; z++) for (let x = 18; x <= 42; x++) t.set(x, z, R() < 0.35 ? 'stone2' : 'stone', 0);
+      t.door('barrow', [[28, 17], [29, 17], [30, 17], [31, 17]], 2.4, 'sealDoor', 'stone');
+      for (let x = 28; x <= 31; x++) w.gate[w.i(x, 17)] = 1;
+      for (const [x, z] of [[22, 7], [38, 7], [22, 12], [38, 12]]) t.blk(x, z, 1.6, 'barrowStone');
+      for (const [x, z] of [[19.5, 4.5], [41.5, 4.5], [19.5, 15.5], [41.5, 15.5]]) t.brazier(x, z);
+      t.S('barrowKing', 30, 8);
+      w.arena = { boss: 'barrowKing', zone: { x0: 18, z0: 3, x1: 43, z1: 16.6 }, flame: { x0: 28, x1: 32, z: 17.5 }, comp: { x: 30, z: 15 }, title: 'The Barrow King', sub: 'Guardian of the Bone Seal' };
+      t.label('The King’s Tomb', 18, 3, 43, 17);
+      t.D('statue', 25.6, 18.4); t.solidAt(25, 18); t.D('statue', 34.4, 18.4, { flip: true }); t.solidAt(34, 18);
+      t.I('sign', 26.5, 19.6, { text: 'Carved over the door: "Here sleeps the King of the Barrows. Three fires opened his door; three fires will open it again."' });
+      // the keeper's camp (south-east)
+      t.campfire(46, 51.4, true, 'barrows'); t.I('npc', 41.4, 52.4, { id: 'moss', sprite: 'elder', name: 'Old Moss' }); t.D('tent', 39.4, 49.6); t.solidAt(39, 49);
+      t.path([[W, 28.2], [50, 30], [46, 37.8]], 2, 'dirt'); t.path([[50, 30], [46, 48]], 2, 'dirt'); t.path([[46, 48], [30, 48], [14, 45.4]], 2, 'dirt'); t.path([[30, 48], [30, 34]], 2, 'dirt'); t.path([[30, 22], [30, 18]], 2, 'dirt');
+      // graves, dead trees, the Gravefield ambush
+      for (let k = 0; k < 26; k++) { const x = 3 + R() * (W - 6), z = 20 + R() * (H - 24), i = w.i(x | 0, z | 0); if (!w.keep[i] && !w.solid[i] && !w.block[i] && w.h[i] === 0) t.D(R() < 0.5 ? 'grave' : 'bones', x, z); }
+      t.ambush({ id: 'gravefield', cx: 12, cz: 24, rx: 5, rz: 4, waves: [[['bonewalker', 9, 22], ['bonewalker', 15, 26], ['shade', 12, 21]], [['bonecaptain', 12, 24], ['shade', 8, 26], ['shade', 16, 22]]], loot: { boneDust: 4, ash: 2, amber: 2 } });
+      t.label('The Gravefield', 6, 19, 18, 29);
+      t.I('chest', 6.6, 9.6, { id: 'barrowGrave', loot: { heartRoot: 1, emberMoss: 3, ash: 3 } }); t.D('grave', 6.6, 8.4); t.D('grave', 8.4, 8.6);
+      for (const [x, z] of [[20.4, 52.6], [53.6, 12.4], [10.4, 51.6], [36.6, 46.4]]) t.node(R() < 0.5 ? 'ash' : 'herb', x, z);
+      t.node('emberMoss', 52.5, 22.5); t.node('emberMoss', 7.5, 33.5); t.node('clay', 24.5, 52.5);
+      for (const [k, x, z] of [['bonewalker', 20, 30], ['shade', 36, 34], ['bonewalker', 48, 36], ['shade', 22, 44], ['bonecaptain', 40, 24], ['shade', 8, 14], ['bonewalker', 50, 16], ['shade', 14, 52], ['bonewalker', 36, 52]]) t.S(k, x, z);
+      t.cache('br1', 8.5, 15.5, { boneDust: 3, quill: 8 }); t.cache('br2', 54.5, 52.5, { amber: 2, emberMoss: 2 });
+      for (const [x, z] of [[44.6, 53.6], [48.4, 53.8], [24.4, 19.6], [35.6, 19.6]]) t.pot(x, z);
+      t.forest(0, 18, W - 1, H - 1, 0.04, ['dead', 'dead', 'pine']); t.edgeTrees(2, ['dead', 'pine', 'dead']);
+      for (let k = 0; k < 14; k++) w.emitters.push({ kind: 'mist', x: 4 + R() * (W - 8), y: 0.3, z: 20 + R() * (H - 24), s: 1.4 });
+      t.dress({ tufts: 0.25 });
+    },
+  },
+
+  // ------------------------------------------------------------------ ACT II: FROSTCROWN PASS
+  frost: {
+    id: 'frost', name: 'Frostcrown Pass', W: 56, H: 72, seed: 81, tier: 2, wild: 'snow', marginTrees: ['snow', 'snow', 'snowdead'], env: ENV.frost, music: 'frost',
+    build(t) {
+      const { R, W, H, w } = t;
+      const lv = (z) => (z >= 54 ? 0 : z >= 38 ? 1 : z >= 22 ? 2 : 3);
+      for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) t.set(x, z, R() < 0.25 ? 'snow2' : 'snow', lv(z));
+      for (let z = 0; z < 54; z++) for (const x of [0, 1, W - 2, W - 1]) t.blk(x, z, z < 22 ? 2.8 : 2.2, 'iceCliff');
+      for (let x = 0; x < W; x++) { t.blk(x, 0, 3, 'iceCliff'); t.blk(x, 1, 2.6, 'iceCliff'); }
+      t.exit(25, H - 0.7, 31, H, 'terraces', 'north'); t.entry('south', 28, H - 2.6);
+      t.stairs(40, 41, 54, 1); t.stairs(14, 15, 38, 2); t.stairs(30, 31, 22, 3);
+      t.path([[28, H], [28, 62], [40.5, 57], [40.5, 53]], 2, 'snow2'); t.path([[40.5, 52], [28, 46], [14.5, 41]], 2, 'snow2'); t.path([[14.5, 37], [22, 30], [30.5, 25]], 2, 'snow2'); t.path([[30.5, 21], [28, 12]], 2, 'snow2');
+      t.label('Frostcrown Pass', 0, 0, W, H);
+      // Larkspur's fire at the foot of the climb
+      t.campfire(10, 62.4, true, 'frost'); t.I('npc', 13.6, 61.0, { id: 'larkspur', sprite: 'hunter', name: 'Larkspur' }); t.D('tent', 7.4, 59.8); t.solidAt(7, 59); t.D('woodpile', 12.6, 58.6); t.solidAt(12, 58);
+      // the Frozen Tarn: a lake of ice you can walk on, ringed with crystal
+      for (let z = 40; z <= 51; z++) for (let x = 18; x <= 38; x++) if (ellipse(x, z, 28, 45.5, 9.5, 5.2) < 1) t.set(x, z, 'ice', 1);
+      for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2, x = 28 + Math.cos(a) * 10.6, z = 45.5 + Math.sin(a) * 6.1; t.D('crystal', x, z); t.solidAt(x, z); }
+      t.label('The Frozen Tarn', 17, 39, 39, 52);
+      // Wolf Den (ambush)
+      t.ambush({ id: 'wolfDen', cx: 44, cz: 30, rx: 5, rz: 4, waves: [[['frostwolf', 41, 28], ['frostwolf', 47, 32], ['frostwisp', 44, 27]], [['frostwolf', 41, 32], ['frostwolf', 47, 28], ['frostwolf', 44, 33], ['rimehawk', 44, 29]]], loot: { hide: 3, fang: 3, rime: 2 } });
+      for (const [x, z] of [[39.4, 26.4], [49.6, 33.2]]) { t.D('rock_snow', x, z, { s: 1.3 }); t.solidAt(x, z); }
+      t.label('The Wolf Den', 38, 24, 51, 36);
+      // the crown: Frostmane's summit
+      t.S('frostmane', 28, 9); t.label('Frostcrown', 2, 2, W - 2, 21); for (let z = 3; z <= 16; z++) for (let x = 16; x <= 40; x++) if (ellipse(x, z, 28, 9.5, 11, 6.5) < 1) t.keep(x, z);
+      for (const [x, z, h] of [[12, 6, 1.4], [44, 6, 1.6], [18, 14, 0.8], [40, 15, 1.0]]) t.blk(x, z, h, 'iceCliff');
+      t.I('chest', 48.6, 4.6, { id: 'frostCairn', loot: { heartRoot: 1, rime: 4, amber: 2 } });
+      for (const [x, z] of [[6.5, 30.5], [50.5, 46.5], [22.5, 58.5], [8.5, 12.5], [47.5, 20.5]]) t.node('rime', x, z);
+      t.node('herb', 16.5, 64.5); t.node('water', 31.4, 52.6); t.node('amber', 6.5, 44.5);
+      for (const [k, x, z] of [['frostwolf', 34, 58], ['frostwolf', 22, 48], ['rimehawk', 36, 44], ['frostwisp', 10, 46], ['frostwolf', 20, 32], ['frostwolf', 24, 30], ['rimehawk', 36, 30], ['frostwisp', 8, 26], ['stoneback', 46, 50], ['frostwisp', 18, 10], ['rimehawk', 40, 10]]) t.S(k, x, z);
+      t.cache('fr1', 4.5, 52.5, { rime: 3, quill: 8 }); t.cache('fr2', 51.5, 14.5, { amber: 2, berry: 2 });
+      for (const [x, z] of [[11.6, 64.6], [8.4, 65.0], [26.4, 23.6]]) t.pot(x, z);
+      t.forest(2, 2, W - 3, H - 1, 0.07, ['snow', 'snow', 'snowdead']); t.edgeTrees(2, ['snow', 'snowdead', 'snow']);
+      for (let k = 0; k < 30; k++) { const x = 2 + R() * (W - 4), z = 2 + R() * (H - 4), i = w.i(x | 0, z | 0); if (!w.keep[i] && !w.solid[i] && !w.block[i] && w.surf[i] !== 'ice') t.D('rock_snow', x, z, { s: 0.6 + R() * 0.4 }); }
+    },
+  },
+
+  // ------------------------------------------------------------------ ACT II: THE ASHEN MAW
+  maw: {
+    id: 'maw', name: 'The Ashen Maw', W: 50, H: 64, seed: 91, tier: 3, wild: 'basalt', marginTrees: ['dead', 'dead'], env: ENV.maw, music: 'maw',
+    build(t) {
+      const { R, W, H, w } = t;
+      for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) t.set(x, z, R() < 0.35 ? 'cinders' : 'basalt', 0);
+      // cave walls: everything is rock except the winding way down
+      const way = [[25, H], [25, 56], [14, 50], [12, 40], [24, 34], [36, 28], [34, 22], [25, 20], [25, 10]];
+      const near = (x, z) => { let best = 99; for (let k = 0; k < way.length - 1; k++) { const [ax, az] = way[k], [bx, bz] = way[k + 1], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); best = Math.min(best, Math.hypot(x - ax - dx * u, z - az - dz * u)); } return best; };
+      for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { const d = near(x + 0.5, z + 0.5), wid = 4.2 + Math.sin(z * 0.4 + x * 0.2) * 1.2; if (d > wid && z > 1 && !(z < 19 && x > 6 && x < 44)) { t.blk(x, z, d > wid + 2 ? 3.4 : 2.6, 'basalt'); t.set(x, z, 'basalt'); } }
+      for (let z = 1; z < 19; z++) for (let x = 0; x < W; x++) if (x < 7 || x > 43) t.blk(x, z, 2.8, 'basalt');
+      for (let x = 0; x < W; x++) t.blk(x, 0, 3, 'basalt');
+      // lava rivers crossing the way, with cinder bridges
+      for (let x = 0; x < W; x++) for (const zc of [45, 27]) for (let z = zc; z <= zc + 1; z++) { const i = w.i(x, z); if (!w.block[i]) { const bridge = Math.abs(x + 0.5 - (zc === 45 ? 13 : 35)) < 1.8; t.set(x, z, bridge ? 'cinders' : 'lava', bridge ? 0 : -0.3); } }
+      for (let z = 4; z <= 15; z++) for (const x of [9, 10, 39, 40]) if ((z + x) % 3) t.set(x, z, 'lava', -0.3);
+      t.exit(22, H - 0.7, 28, H, 'cliffs', 'maw'); t.entry('south', 25, H - 2.6);
+      t.label('The Ashen Maw', 0, 20, W, H); t.label('The Cinder Bridges', 4, 24, 46, 48);
+      t.campfire(16, 40.4, true, 'maw');
+      for (const [x, z] of [[21.5, 58.5], [28.5, 54.5], [10.5, 47.5], [16.5, 49.5], [8.5, 38.5], [27.5, 36.5], [33.5, 31.5], [38.5, 23.5], [29.5, 20.6], [20.5, 20.6]]) { const i = w.i(x | 0, z | 0); if (!w.block[i]) t.brazier(x, z); }
+      // the Eater's Hollow: a walled arena with a gate that closes behind you
+      for (let x = 6; x <= 44; x++) if (x < 22 || x > 28) t.blk(x, 19, 2.8, 'basalt');
+      for (let x = 22; x <= 28; x++) { w.gate[w.i(x, 19)] = 1; t.set(x, 19, 'cinders', 0); w.block[w.i(x, 19)] = 0; }
+      t.S('quillEater', 25, 9);
+      w.arena = { boss: 'quillEater', zone: { x0: 7, z0: 1, x1: 43, z1: 18.4 }, flame: { x0: 22, x1: 29, z: 19.5 }, comp: { x: 25, z: 17 }, title: 'The Quill-Eater', sub: 'It ate the spirits' };
+      t.label('The Eater’s Hollow', 6, 1, 44, 19);
+      for (const [x, z] of [[12.5, 3.5], [37.5, 3.5], [12.5, 16.5], [37.5, 16.5]]) t.brazier(x, z);
+      for (const [x, z, h] of [[16, 8, 1.2], [34, 8, 1.2], [20, 13, 0.8], [30, 13, 0.8]]) t.blk(x, z, h, 'basalt');
+      t.I('chest', 9.6, 37.6, { id: 'mawHoard', loot: { heartRoot: 2, emberMoss: 3, amber: 3 } });
+      for (const [k, x, z] of [['ashhound', 24, 52], ['wisp', 14, 46], ['ashhound', 12, 36], ['bonecaptain', 20, 34], ['shade', 30, 30], ['ashhound', 36, 24], ['wisp', 30, 22], ['shade', 18, 52]]) t.S(k, x, z);
+      t.ambush({ id: 'cinderGauntlet', cx: 24, cz: 34, rx: 4.5, rz: 3.2, waves: [[['ashhound', 21, 33], ['wisp', 27, 35], ['wisp', 24, 31.5]], [['ashhound', 21, 35], ['ashhound', 27, 33], ['bonecaptain', 24, 36]]], loot: { emberMoss: 3, ash: 3, amber: 2 } });
+      t.cache('mw1', 27.5, 59.5, { emberMoss: 3, quill: 10 }); t.cache('mw2', 35.5, 25.5, { amber: 3, berry: 2 });
+      for (const [x, z] of [[11.6, 41.6], [19.4, 41.0], [28.4, 58.6]]) t.pot(x, z);
+      t.node('ash', 9.5, 49.5); t.node('emberMoss', 30.5, 32.5); t.node('ash', 40.5, 30.5); t.node('herb', 18.5, 38.5);
+      for (let k = 0; k < 24; k++) { const x = R() * W, z = 20 + R() * (H - 22), i = w.i(x | 0, z | 0); if (!w.block[i] && !w.keep[i] && !w.solid[i] && w.surf[i] !== 'lava') t.D(R() < 0.5 ? 'lavaRock' : 'bones', x, z); }
+      for (let k = 0; k < 16; k++) { const x = 4 + R() * (W - 8), z = 2 + R() * (H - 4); w.emitters.push({ kind: 'smoke', x, y: 0.4, z, s: 0.8 }); }
+      for (let z = 2; z < H; z += 6) for (let x = 2; x < W; x += 7) { const i = w.i(x, z); if (w.surf[i] === 'lava') t.L(x + 0.5, 0.6, z + 0.5, [1, 0.45, 0.15], 6, 0.2, 0.8); }
+    },
+  },
 };
 
 // how regions link (used for the objective arrow): region -> [ [exitTarget, x, z] ]
 export function exitsOf(world) { return world.exits.map((e) => ({ to: e.to, x: (e.x0 + e.x1) / 2, z: (e.z0 + e.z1) / 2 })); }
 
 // region graph (for the objective arrow): neighbours of each region
-export const LINKS = { village: ['ashwood', 'hornhill'], ashwood: ['village', 'cliffs'], cliffs: ['ashwood'], hornhill: ['village', 'terraces'], terraces: ['hornhill'] };
+export const LINKS = { village: ['ashwood', 'hornhill', 'fen'], ashwood: ['village', 'cliffs', 'barrows'], cliffs: ['ashwood', 'maw'], hornhill: ['village', 'terraces'], terraces: ['hornhill', 'frost'], fen: ['village'], barrows: ['ashwood'], frost: ['terraces'], maw: ['cliffs'] };
 export function nextHop(from, to) {
   if (from === to) return null;
   const prev = { [from]: null }, q = [from];
@@ -282,7 +459,7 @@ export function nextHop(from, to) {
 // ---- regions baked by the map editor (data/world.json, or a dev copy in this browser)
 export function registerBaked(b) {
   const old = REGIONS[b.id] || {};
-  REGIONS[b.id] = { id: b.id, name: b.name, W: b.W, H: b.H, seed: b.seed, env: b.env || old.env || ENV.camp, music: b.music || old.music || 'wild', wild: b.wild, marginTrees: b.marginTrees, baked: b };
+  REGIONS[b.id] = { id: b.id, name: b.name, W: b.W, H: b.H, seed: b.seed, tier: b.tier || old.tier || 0, env: b.env || old.env || ENV.camp, music: b.music || old.music || 'wild', wild: b.wild, marginTrees: b.marginTrees, baked: b };
   const to = [...new Set((b.exits || []).map((e) => e.to).filter((t) => t && t !== b.id))];
   LINKS[b.id] = to;
   for (const t of to) { LINKS[t] ||= []; if (!LINKS[t].includes(b.id)) LINKS[t].push(b.id); }

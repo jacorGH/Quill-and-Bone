@@ -7,6 +7,11 @@ const TRACKS = {
   boss: { bpm: 148, root: 40, prog: [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [-1, 3, 6]], arp: [0, 1, 2, 1, 0, 1, 2, 3], lead: false, drums: true, wave: 'sawtooth' },
   // skirmish: driving war-drums in D dorian, faster than the wilds, lighter than a spirit-beast fight
   battle: { bpm: 132, root: 50, prog: [[0, 3, 7], [-2, 2, 5], [-4, 0, 3], [-2, 2, 5], [0, 3, 7], [5, 9, 12], [3, 7, 10], [-2, 2, 7]], arp: [0, 2, 1, 2, 3, 2, 1, 2], lead: true, drums: false, tribal: true, wave: 'square' },
+  // Act II: a slow green fen, a cold high pass, the drum-heavy Maw, and the last fight
+  fen: { bpm: 76, root: 47, prog: [[0, 3, 7], [2, 5, 9], [-2, 2, 5], [0, 3, 7], [5, 8, 12], [3, 7, 10]], arp: [0, 2, 1, 3, 2, 1, 0, 1], lead: false, drums: false, wave: 'sine' },
+  frost: { bpm: 66, root: 52, prog: [[0, 4, 7], [-3, 0, 4], [-5, -1, 2], [-7, -3, 0]], arp: [0, 1, 2, 3, 2, 1, 3, 2], lead: true, drums: false, wave: 'triangle' },
+  maw: { bpm: 96, root: 38, prog: [[0, 3, 7], [1, 4, 8], [0, 3, 7], [-2, 1, 5]], arp: [0, -1, 1, -1, 0, 2, 1, -1], lead: false, drums: false, tribal: true, wave: 'sawtooth' },
+  final: { bpm: 158, root: 41, prog: [[0, 3, 7], [1, 4, 8], [-2, 2, 5], [-4, 0, 3], [0, 3, 7], [5, 8, 12], [3, 7, 10], [1, 4, 8]], arp: [0, 1, 2, 3, 2, 1, 2, 3], lead: true, drums: true, wave: 'sawtooth' },
   victory: { bpm: 100, root: 55, prog: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], arp: [0, 1, 2, 3, 2, 1, 2, 3], lead: true, drums: false, wave: 'triangle' },
 };
 
