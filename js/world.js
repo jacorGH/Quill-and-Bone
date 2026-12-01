@@ -3,7 +3,7 @@
 import { rng, clamp } from './math.js';
 import { tiles, tileVariant } from './art.js';
 
-const SURF = {
+export const SURF = {
   grass: { top: 'grass', side: 'cliff', lip: 'cliffLip' },
   grass2: { top: 'grass2', side: 'cliff', lip: 'cliffLip' },
   ashgrass: { top: 'ashgrass', side: 'cliff', lip: 'ashLip' },
@@ -20,6 +20,15 @@ const SURF = {
   stairs: { top: 'stairs', side: 'bricks', lip: 'bricks' },
 };
 export const WATER_H = -0.35;
+// custom surfaces from the asset studio (a new tile becomes a paintable ground type)
+export function addSurface(name, o = {}) { SURF[name] = { top: name, side: o.side || 'cliff', lip: o.lip || o.side || 'cliffLip', water: !!o.water }; }
+
+// ---- compact array encoding for baked regions: run-length [value, count, value, count, ...]
+const rle = (arr) => { const out = []; let v = arr[0], n = 0; for (const x of arr) { if (x === v) n++; else { out.push(v, n); v = x; n = 1; } } out.push(v, n); return out; };
+const unrle = (r, n, T) => { const a = T ? new T(n) : new Array(n); let k = 0; for (let i = 0; i < r.length; i += 2) for (let c = 0; c < r[i + 1]; c++) a[k++] = r[i]; return a; };
+const round3 = (v) => Math.round(v * 1000) / 1000;
+const GRIDS = { h: Float32Array, drop: Float32Array, block: Float32Array, solid: Uint8Array, gate: Uint8Array, crack: Uint8Array, boulder: Uint8Array, keep: Uint8Array };
+const LISTS = ['decor', 'lights', 'emitters', 'interact', 'spawns', 'exits', 'breakables', 'caches', 'ambushes', 'labels', 'lodges', 'rounds', 'falls', 'houses', 'rocksInWater'];
 
 export class World {
   static MARGIN = 12;
@@ -42,7 +51,26 @@ export class World {
     this.decor = []; this.lights = []; this.emitters = []; this.interact = []; this.spawns = [];
     this.exits = []; this.entries = {}; this.breakables = []; this.caches = []; this.ambushes = []; this.arena = null; this.labels = [];
     this.env = def.env; this.music = def.music; this.name = def.name;
-    this.generate();
+    if (def.baked) this.load(def.baked); else this.generate();
+  }
+  // ---- baked regions (map editor format, v1)
+  serialize() {
+    const g = {};
+    for (const k of Object.keys(GRIDS)) g[k] = rle(Array.from(this[k], round3));
+    g.surf = rle(this.surf); g.blockTex = rle(this.blockTex.map((v) => v || 0));
+    const o = { v: 1, id: this.id, name: this.name, W: this.W, H: this.H, seed: this.def.seed || 1337, music: this.music, env: this.env, wild: this.def.wild, marginTrees: this.def.marginTrees, grid: g, entries: this.entries, arena: this.arena };
+    for (const k of LISTS) o[k] = JSON.parse(JSON.stringify(this[k].filter((d) => !d.margin)));
+    return o;
+  }
+  load(b) {
+    const n = this.W * this.H, g = b.grid;
+    for (const [k, T] of Object.entries(GRIDS)) if (g[k]) this[k] = unrle(g[k], n, T);
+    if (g.surf) this.surf = unrle(g.surf, n);
+    if (g.blockTex) this.blockTex = unrle(g.blockTex, n).map((v) => v || null);
+    for (const k of LISTS) this[k] = JSON.parse(JSON.stringify(b[k] || []));
+    this.entries = { ...(b.entries || {}) }; this.arena = b.arena || null;
+    if (!Object.keys(this.entries).length) this.entries.start = { x: this.W / 2, z: this.H / 2 };
+    this.dressMargin(rng(b.seed || 1337));
   }
   i(x, z) { return z * this.W + x; }
   inb(x, z) { return x >= 0 && z >= 0 && x < this.W && z < this.H; }

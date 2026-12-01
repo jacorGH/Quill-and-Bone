@@ -1,5 +1,5 @@
 // Entities: party (Quill, Bone, Willow), NPCs, enemies, spirit-beast bosses, projectiles, pickups.
-import { frames } from './art.js';
+import { frames, animInfo } from './art.js';
 import { ENEMIES, WEAPONS, ELEMENTS } from './data.js';
 import { clamp, rand } from './math.js';
 
@@ -72,8 +72,8 @@ export class Ent {
   }
   frameName() {
     const a = this.anim;
-    if (a === 'walk') return `${this.sprite}_${this.dir}_walk${Math.floor(this.animT * 8) % 4}`;
-    if (a === 'idle') return `${this.sprite}_${this.dir}_idle${Math.floor(this.animT * 2) % 2}`;
+    if (a === 'walk') { const p = `${this.sprite}_${this.dir}_walk`, k = animInfo(p, 8); return p + (Math.floor(this.animT * k.fps) % k.n); }
+    if (a === 'idle') { const p = `${this.sprite}_${this.dir}_idle`, k = animInfo(p, 2); return p + (Math.floor(this.animT * k.fps) % k.n); }
     return `${this.sprite}_${this.dir}_${a}`;
   }
   drawShadow(R, s = 1) { R.alpha.push(frames.shadow, this.x, this.g.world.groundAt(this.x, this.z) + 0.01, this.z, { flat: 1, ay: 0.5, em: 1, s: this.r * 0.95 * s, col: [1, 1, 1, this.alpha * (this.lift > 0 ? 0.6 : 1)] }); }
@@ -553,7 +553,7 @@ export class Enemy extends Ent {
     }
   }
   frameName() {
-    if (this.type === 'wisp') return `wisp_${Math.floor(this.animT * 10) % 4}`;
+    if (this.type === 'wisp') { const k = animInfo('wisp_', 10); return `wisp_${Math.floor(this.animT * k.fps) % k.n}`; }
     return super.frameName();
   }
   tint() {

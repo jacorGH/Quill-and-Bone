@@ -11,13 +11,14 @@ import { Hero, Companion, NPC, Enemy, QuillKing, Thunderhide, Cindermaw, StormEa
 import { ITEMS, FORMULAS, WEAPONS, IMBUES, POWERS, ELEMENTS, TRADES } from './data.js';
 import { clamp, rand, lerp } from './math.js';
 
-const SAVE_KEY = 'qab_save_v3', SET_KEY = 'qab_settings_v1';
+let SAVE_KEY = 'qab_save_v3'; const SET_KEY = 'qab_settings_v1';
 const CAMPS = { village: ['village', 25.5, 24.4], ashwood: ['ashwood', 40.5, 60.2], cliffs: ['cliffs', 22, 44.2], hornhill: ['hornhill', 30.5, 30.4], terraces: ['terraces', 10, 27.8] };
 const TOTAL_CACHES = 11;
 const BOSSES = { quillking: QuillKing, thunderhide: Thunderhide, cindermaw: Cindermaw, stormEagle: StormEagle };
 
 export class Game {
-  constructor() {
+  constructor(opts = {}) {
+    this.dev = !!opts.dev; if (this.dev) SAVE_KEY = 'qab_save_dev';
     this.R = new Renderer(document.getElementById('game'));
     const ta = buildTileAtlas(), sa = buildSpriteAtlas();
     this.R.setAtlases(ta.canvas, sa.canvas);
@@ -147,6 +148,16 @@ export class Game {
     this.hero = null; this.loadRegion(this.state.region || 'village', this.state.pos || 'start'); this.start(false);
   }
   hasSave() { return !!localStorage.getItem(SAVE_KEY); }
+  // build-tool playtest: drop straight into a region (keeps the dev save's progress)
+  devStart(region, x, z) {
+    try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); this.state = Object.assign(this.defaultState(), s || {}); } catch { this.state = this.defaultState(); }
+    if (!this.state.party.includes('bone')) this.state.party.push('bone');
+    this.state.flags.talkedElder = true;
+    this.hero = null;
+    this.loadRegion(REGIONS[region] ? region : 'village', x != null && z != null ? { x: +x, z: +z } : 'start');
+    this.start(false);
+    this.ui.toast(`Playtest: ${this.world.name}`, 'ui_tome');
+  }
   start(intro) {
     this.mode = 'play'; this.sound.init();
     document.body.classList.add('playing');
@@ -164,7 +175,7 @@ export class Game {
     if (this.mode !== 'play') return;
     const s = this.state; s.pos = { x: this.hero.x, z: this.hero.z }; s.hp = {}; for (const m of this.party) s.hp[m.sprite] = Math.max(1, Math.round(m.hp));
     s.region = this.world.id;
-    if (this.activeBoss || this.ambush) { const c = CAMPS[s.camp] || CAMPS.village; s.region = c[0]; s.pos = { x: c[1], z: c[2] }; }
+    if (this.activeBoss || this.ambush) { const c = CAMPS[s.camp] || s.campAt || CAMPS.village; s.region = c[0]; s.pos = { x: c[1], z: c[2] }; }
     localStorage.setItem(SAVE_KEY, JSON.stringify(s));
   }
 
@@ -659,7 +670,7 @@ export class Game {
     h.face(it.x - h.x, it.z - h.z);
     const say = (who, text, icon) => ({ who, text, icon });
     switch (it.type) {
-      case 'npc': return this.talk(it.id);
+      case 'npc': if (it.lines?.length) return ui.dialog(it.lines.map((t) => ({ who: it.name || '', text: t, icon: it.portrait }))); return this.talk(it.id);
       case 'sign': return ui.dialog([it.text]);
       case 'forge': if (!f.metSmith) return this.talk('smith'); this.sound.sfx('ui'); return ui.openForge();
       case 'campfire': return this.askRest(it);
@@ -783,7 +794,7 @@ export class Game {
   }
   rest(it) {
     const s = this.state;
-    s.camp = it.id || this.world.id; s.harvest = {};
+    s.camp = it.id || this.world.id; s.campAt = [this.world.id, it.x, it.z + 1.8]; s.harvest = {};
     for (const m of this.party) { m.state = m.state === 'down' ? 'follow' : m.state; m.hp = m.maxHp; m.st.burn = 0; m.rot = 0; m.alpha = 1; }
     this.hero.sp = this.hero.maxSp;
     for (const i of this.interact) if (i.type === 'node') i.ready = true;
@@ -804,7 +815,7 @@ export class Game {
     if (this.wiping) return; this.wiping = true;
     this.ui.toast('Quill falls…', 'portrait_quill');
     setTimeout(() => {
-      const c = CAMPS[this.state.camp] || CAMPS.village;
+      const c = CAMPS[this.state.camp] || this.state.campAt || CAMPS.village;
       this.timeScale = 1; this.transit = null;
       if (this.activeBoss) this.endBoss(this.activeBoss);
       if (c[0] !== this.world.id) this.loadRegion(c[0], { x: c[1], z: c[2] });
@@ -865,7 +876,7 @@ export class Game {
     }
     h.update(dt);
     this.exitGrace = Math.max(0, (this.exitGrace || 0) - dt);
-    if (!this.activeBoss && !this.ambush && !this.wiping && this.exitGrace <= 0) for (const ex of this.world.exits) if (h.x >= ex.x0 && h.x <= ex.x1 && h.z >= ex.z0 && h.z <= ex.z1) { this.transition(ex); break; }
+    if (!this.activeBoss && !this.ambush && !this.wiping && this.exitGrace <= 0) for (const ex of this.world.exits) if (ex.to && REGIONS[ex.to] && h.x >= ex.x0 && h.x <= ex.x1 && h.z >= ex.z0 && h.z <= ex.z1) { this.transition(ex); break; }
     this.checkAmbush(); this.updateAmbush();
     // battle music: any non-boss foe hunting us
     const engaged = this.enemies.some((e) => !e.dead && !e.def.boss && ['chase', 'windup', 'attack', 'recover'].includes(e.state) && Math.hypot(e.x - h.x, e.z - h.z) < 11);

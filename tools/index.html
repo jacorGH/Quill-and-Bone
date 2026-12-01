@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Build Tools · Quill and Bone</title>
+<link rel="icon" href="../icons/favicon-48.png">
+<link rel="stylesheet" href="tools.css">
+</head>
+<body>
+<div class="hub">
+  <h1 style="font-size:26px">Quill and Bone · Build Tools</h1>
+  <p class="dim">Make and change the game's content from your phone or computer. Nothing here changes the live game until you export a file and push it to the repo.</p>
+
+  <a class="card" href="map.html">
+    <h2>Map Editor</h2>
+    <div>Paint ground, heights, cliffs and water. Place trees, props, gather nodes, chests, NPCs with dialogue, enemies, exits, camps and secrets. Create whole new regions and link them by road. Check them in 3D, then playtest.</div>
+  </a>
+  <a class="card" href="assets.html">
+    <h2>Asset Studio</h2>
+    <div>Repaint any sprite, tile or icon in the game, or make new ones. Edit animations frame by frame with onion skin and live preview: add walk frames, change speeds, redraw Quill.</div>
+  </a>
+  <a class="card" href="../index.html?dev=1">
+    <h2>Playtest</h2>
+    <div>Opens the game with your unsaved tool work, on a separate save slot so your real save is untouched.</div>
+  </a>
+
+  <h2 style="margin-top:22px">How your work flows into the game</h2>
+  <ol>
+    <li><b>Save</b> in a tool keeps your work in this browser. <b>Playtest</b> runs the game with it (<code>index.html?dev=1</code>).</li>
+    <li><b>Export</b> gives you the file to commit:
+      <ul><li>Map Editor: <code>data/world.json</code></li><li>Asset Studio: <code>data/assets.json</code></li></ul>
+      Download it (or Copy and paste it) into the repo at that path, then push. Everyone playing the game gets it.</li>
+    <li>Export always contains <i>everything</i> you've made so far, so each export replaces the old file.</li>
+  </ol>
+  <h2 style="margin-top:18px">Good to know</h2>
+  <ul>
+    <li>A sprite with an existing name replaces the original painting; a new name adds new art you can place in the Map Editor.</li>
+    <li>Animations are frames that end in numbers (<code>quill_down_walk0</code>…<code>3</code>). Add a frame and the game plays it automatically; set the speed with fps.</li>
+    <li>Editing a built-in region in the Map Editor saves a full copy of it. From then on the copy is used instead of the code version.</li>
+    <li>Saves made in one browser are not visible in another, so export to move work between devices.</li>
+  </ul>
+</div>
+</body>
+</html>

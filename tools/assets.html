@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Asset Studio · Quill and Bone</title>
+<link rel="icon" href="../icons/favicon-48.png">
+<link rel="stylesheet" href="tools.css">
+<style>
+  #stage { cursor: crosshair; }
+  #preview { position: absolute; right: 8px; top: 8px; background: rgba(14,9,16,.9); border: 1px solid var(--line); border-radius: 6px; padding: 4px; z-index: 5; }
+  #preview canvas { position: static; display: block; width: auto; height: auto; image-rendering: pixelated; }
+  #preview .row { justify-content: space-between; font-size: 11px; color: var(--dim); padding: 2px 2px 0; }
+  #anim { display: flex; gap: 5px; align-items: center; overflow-x: auto; }
+  #anim .f { flex: none; background: #0e0910; border: 1px solid rgba(220,180,110,.2); border-radius: 4px; padding: 2px; cursor: pointer; text-align: center; font: 9px ui-monospace, Menlo, monospace; color: var(--dim); }
+  #anim .f.sel { border-color: var(--gold); }
+  #anim .f canvas { display: block; image-rendering: pixelated; height: 40px; }
+  #pal { display: flex; gap: 4px; overflow-x: auto; align-items: center; padding-bottom: 2px; }
+  #pal .sw { flex: none; width: 26px; height: 26px; border-radius: 4px; border: 1px solid rgba(0,0,0,.6); cursor: pointer; }
+  #pal .sw.sel { outline: 2px solid var(--gold2); outline-offset: 1px; }
+  #pal .lbl { flex: none; font-size: 11px; color: var(--dim); padding: 0 2px; }
+  #cur { width: 34px; height: 34px; border-radius: 6px; border: 2px solid var(--gold); flex: none; background-image: linear-gradient(45deg,#333 25%,transparent 25%,transparent 75%,#333 75%),linear-gradient(45deg,#333 25%,transparent 25%,transparent 75%,#333 75%); background-size: 8px 8px; background-position: 0 0, 4px 4px; position: relative; }
+  #cur i { position: absolute; inset: 0; border-radius: 4px; }
+  #name { font: 13px ui-monospace, Menlo, monospace; color: var(--gold2); }
+  #info { font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <a href="index.html"><button class="small">Tools</button></a>
+    <h1>Asset Studio</h1>
+    <button id="bLib" class="primary">Library</button>
+    <span id="name">—</span><span id="info" class="dim"></span>
+    <span class="grow"></span>
+    <button id="bMore">Frame</button>
+    <button id="bSave">Save</button>
+    <button id="bPlay">Playtest</button>
+    <button id="bExport">Export</button>
+  </header>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="preview"><canvas id="pv"></canvas><div class="row"><span id="pvLbl">in game ×3</span><button id="bPlayAnim" class="small">Play</button></div></div>
+  </div>
+  <footer>
+    <div class="toolbar" id="tools">
+      <button data-t="pencil" class="on">Pencil</button><button data-t="eraser">Eraser</button><button data-t="fill">Fill</button><button data-t="picker">Pick</button><button data-t="move">Move</button><button data-t="pan">Pan</button>
+      <span class="sep"></span>
+      <button id="bMirror">Mirror</button><button id="bOnion">Onion</button><button id="bGrid" class="on">Grid</button>
+      <span class="sep"></span>
+      <button id="bUndo">Undo</button><button id="bRedo">Redo</button><button id="bFit">Fit</button>
+    </div>
+    <div id="pal"></div>
+    <div id="anim"></div>
+  </footer>
+</div>
+
+<div class="drawer" id="lib">
+  <div class="head"><h2>Library</h2><button id="bNew" class="small primary">New…</button><button id="bLibClose" class="small">Close</button></div>
+  <div class="row" style="margin-bottom:6px">
+    <button class="small on" data-k="sprites">Sprites</button><button class="small" data-k="tiles">Tiles</button><button class="small" data-k="edited">Edited</button>
+    <input type="text" id="search" placeholder="search…" style="flex:1;min-width:90px">
+  </div>
+  <div class="scroll" id="libList" style="flex:1"></div>
+</div>
+
+<script type="module" src="../js/tools/asset-studio.js"></script>
+</body>
+</html>

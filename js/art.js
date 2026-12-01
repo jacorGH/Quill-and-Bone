@@ -9,6 +9,18 @@ const OUT = '#1b1422';
 
 // ---------------------------------------------------------------- TILES
 export const TILE_SIZE = 16;
+// ---- overrides from the asset studio: { sprites: {name: {w,h,d}}, tiles: {name: {w,h,d}}, anims: {prefix: {fps}} }
+// a sprite or tile with an existing name replaces the painted one; a new name is added to the atlas
+const OVR = { sprites: {}, tiles: {}, anims: {} };
+export function setArtOverrides(o = {}) { OVR.sprites = o.sprites || {}; OVR.tiles = o.tiles || {}; OVR.anims = o.anims || {}; }
+export const builtinTileNames = () => Object.keys(T);
+// how many frames an animation has (name0, name1, ...) and its speed, so new frames just work in game
+const animCache = {};
+export function animInfo(prefix, fps) {
+  let a = animCache[prefix];
+  if (!a) { let n = 0; while (frames[prefix + n]) n++; a = animCache[prefix] = { n: Math.max(1, n), fps: OVR.anims[prefix]?.fps || fps }; }
+  return a;
+}
 export const tiles = {}; // name -> uv rect
 let tileAtlas;
 
@@ -176,11 +188,12 @@ export function buildTileAtlas() {
   const atlas = new Atlas(256);
   for (const [name, fn] of Object.entries(T)) {
     for (let v = 0; v < 3; v++) {
-      const b = new Buf(16, 16);
+      const b = new Buf(16, 16), nm = v ? name + '#' + v : name;
       fn(b, rng(hash(name + v)));
-      atlas.add(v ? name + '#' + v : name, b);
+      atlas.add(nm, OVR.tiles[nm] || (v && OVR.tiles[name]) || b);
     }
   }
+  for (const [nm, b] of Object.entries(OVR.tiles)) if (!atlas.frames[nm]) atlas.add(nm, b);
   // tight uvs (atlas.add pads 2px; inset half texel to avoid bleed)
   for (const [k, f] of Object.entries(atlas.frames)) {
     const s = 256, e = 0.02;
@@ -934,8 +947,8 @@ function buildIcons() {
 
 // ---------------------------------------------------------------- BUILD
 export function buildSpriteAtlas() {
-  const atlas = new Atlas(1024);
-  const add = (n, b) => { atlas.add(n, b); };
+  const atlas = new Atlas(2048);
+  const add = (n, b) => { if (!atlas.frames[n]) atlas.add(n, OVR.sprites[n] || b); };
   const beads = ['#c8402a', '#2a9a94', '#f0e8d8', '#1e1820', '#e8b040'];
   const chars = {
     quill: { skin: '#d09a70', hair: '#5a3a24', spiky: true, ponytail: true, braidTie: '#c8302a', top: '#8a6444', sleeve: '#9a7050', trim: '#5a3e2a', legs: '#5a4434', boots: '#6a4a30', fur: '#ece4d4', cloak: '#b8302a', cloakPat: '#f0e8d8', beads: ['#c8302a', '#f0e8d8', '#2a9a94'], quiver: '#6a4a2e' },
@@ -1013,6 +1026,11 @@ export function buildSpriteAtlas() {
   for (const w of ['quillKnife', 'boneClub', 'fangHatchet', 'cinderLance', 'boneBow', 'shellMaul', 'stormBow']) add('wpn_' + w, weaponSprite(w));
   buildIcons();
   for (const [k, b] of Object.entries(iconBufs)) add('icon_' + k, b);
+  // brand-new sprites from the studio, and studio-painted icons for the HUD
+  for (const [n, b] of Object.entries(OVR.sprites)) {
+    add(n, b);
+    if (n.startsWith('icon_')) { const c = document.createElement('canvas'); c.width = b.w; c.height = b.h; c.getContext('2d').putImageData(new ImageData(b.d, b.w, b.h), 0, 0); icons[n.slice(5)] = c.toDataURL(); }
+  }
   Object.assign(frames, atlas.frames);
   spriteAtlas = atlas;
   // portraits (head crops) for HUD

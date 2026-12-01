@@ -2,7 +2,7 @@
 // Coordinates are tiles (1 tile = 1 world unit). Heights: 1 unit per terrace step.
 import { WATER_H } from './world.js';
 
-const ENV = {
+export const ENV = {
   camp: { amb: [0.52, 0.48, 0.55], sun: [1.15, 0.92, 0.7], fog: [0.62, 0.55, 0.58] },
   ash: { amb: [0.46, 0.4, 0.42], sun: [1.1, 0.78, 0.55], fog: [0.55, 0.42, 0.38] },
   ruins: { amb: [0.4, 0.36, 0.42], sun: [0.95, 0.72, 0.6], fog: [0.36, 0.28, 0.3] },
@@ -277,4 +277,13 @@ export function nextHop(from, to) {
   if (!(to in prev)) return null;
   let cur = to; while (prev[cur] !== from) cur = prev[cur];
   return cur;
+}
+
+// ---- regions baked by the map editor (data/world.json, or a dev copy in this browser)
+export function registerBaked(b) {
+  const old = REGIONS[b.id] || {};
+  REGIONS[b.id] = { id: b.id, name: b.name, W: b.W, H: b.H, seed: b.seed, env: b.env || old.env || ENV.camp, music: b.music || old.music || 'wild', wild: b.wild, marginTrees: b.marginTrees, baked: b };
+  const to = [...new Set((b.exits || []).map((e) => e.to).filter((t) => t && t !== b.id))];
+  LINKS[b.id] = to;
+  for (const t of to) { LINKS[t] ||= []; if (!LINKS[t].includes(b.id)) LINKS[t].push(b.id); }
 }

@@ -1,13 +1,22 @@
 import { Game } from './game.js';
+import { loadContent } from './content.js';
 
 const $ = (s) => document.querySelector(s);
+// ?dev=1 plays with unsaved work from the build tools (tools/), on a separate save slot
+const params = new URLSearchParams(location.search), dev = params.has('dev');
+await loadContent('', { dev });
 let g;
 try {
-  g = new Game();
+  g = new Game({ dev });
 } catch (e) {
   console.error(e);
   $('#title .menu').innerHTML = `<p class="err">This device couldn’t start the renderer.<br><small>${e.message}</small></p>`;
   throw e;
+}
+if (dev) {
+  document.body.classList.add('dev');
+  const r = params.get('region');
+  if (r) { g.sound.init(); $('#title').classList.add('hidden'); g.devStart(r, params.get('x'), params.get('z')); }
 }
 window.game = g; // handy for debugging from the console
 

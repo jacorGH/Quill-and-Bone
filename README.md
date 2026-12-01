@@ -45,6 +45,30 @@ Each region has its own fire to rest at. Plants you've gathered stay gathered un
 11. **Storm Aerie.** **The Storm Eagle** swoops, calls down lightning and fires feather volleys. After each swoop she has to land, and that's your melee window. She gives you **Storm Call** (lightning on every nearby foe), and her plume lets Flint carve the **Storm Bow**, which shoots three quills at once.
 12. The slice ends when you have all four powers and have opened the alcove chest.
 
+## Build tools (v0.6)
+Open **`tools/`** on your GitHub Pages site (for example `https://<you>.github.io/<repo>/tools/`). Both tools work by touch on iPhone and by mouse and keyboard on a computer.
+
+- **Map Editor** (`tools/map.html`):
+  - Paint ground, heights, cliffs, water and ramps.
+  - Scatter trees and place any sprite as a prop.
+  - Place gameplay pieces: NPCs with their own dialogue, chests with loot, signs, campfires (rest and save), gather nodes, enemies, breakable pots and grass, buried caches, lights and arrival points.
+  - Drag boxes for exits to other regions, place names and ambushes.
+  - **Region settings** changes the name, size, light and music. **New region** makes a whole new area. **Check** finds broken exits, missing arrival points and duplicate ids.
+  - **3D** shows the region through the game's own renderer.
+  - Two fingers pan and zoom. Keys: V select, G ground, H height, C cliff, W water, T trees, P place, A area, E erase, [ ] brush size, Ctrl/Cmd-Z undo.
+- **Asset Studio** (`tools/assets.html`):
+  - Open any sprite, tile or icon the game paints and repaint it, or make new ones.
+  - Tools: pencil, eraser, fill, colour picker, move, mirror drawing, outline, flip, resize.
+  - Palettes: the game palette plus the colours already in the sprite.
+  - Animations: frames ending in a number (`quill_down_walk0…3`) form one animation. **Add frame**, reorder and set fps, with onion skin and a live in-game-size preview. The game plays any number of frames.
+  - A new tile can become a paintable ground type in the Map Editor.
+
+**How work gets into the game**
+1. **Save** keeps your work in this browser. **Playtest** opens `index.html?dev=1` with it, on a separate save slot.
+2. **Export** downloads (or copies) the file to commit: `data/world.json` from the Map Editor, `data/assets.json` from the Asset Studio. Put it in the repo at that path and push. Each export holds everything you've made, so it replaces the old file.
+
+Under the hood: `js/content.js` loads both files at startup. Edited regions are stored "baked" (the format `World.serialize()` writes) and replace the code version in `regions.js`. Art overrides replace or add frames when the atlas is built (now 2048², with plenty of room).
+
 ## New in v0.5.1
 - **Camera sway:** the camera drifts a few degrees as you move sideways, swings in when you enter a region or a spirit-beast fight, and swings out when it falls. You can turn it off in Options, under the feather.
 - **Ready for a turning camera:** the camera now orbits with a yaw angle. Sprites face it, the stick moves relative to it, the cutaway works from any side, and characters pick the right front, back or side view. Setting `game.camBase = Math.PI / 2` already gives a working 90° view. It isn't exposed to players yet.
@@ -116,6 +140,10 @@ js/game.js      state, combat, alchemy, crafting, story, save/load, camera, ligh
 js/renderer.js  HD-2D WebGL2 renderer + sprite batches
 js/world.js     region builder toolkit, diorama mesh, collision, decor
 js/regions.js   the five regions (layout, exits, camps, caches, ambushes) + region graph
+js/content.js   loads data/world.json + data/assets.json (and dev work from the tools)
+js/tools/       Map Editor, Asset Studio and shared helpers
+tools/          the tool pages (index, map, assets)
+data/           world.json (edited/new regions), assets.json (edited/new art)
 js/entities.js  Hero, Companion, NPC, Enemy, Boss, Projectile, Pickup
 js/art.js       procedural pixel art (tiles, lodges, sprites, icons)  ← swap in real sprite sheets later
 js/fx.js        particles, telegraphs, transient lights

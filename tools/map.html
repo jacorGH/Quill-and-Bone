@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Map Editor · Quill and Bone</title>
+<link rel="icon" href="../icons/favicon-48.png">
+<link rel="stylesheet" href="tools.css">
+<style>
+  #stage { background: #0c080e; }
+  #gl { display: none; }
+  body.three #gl { display: block; } body.three #cv { display: none; }
+  #opts { display: flex; gap: 6px; align-items: center; overflow-x: auto; min-height: 36px; }
+  #opts > * { flex: none; }
+  #opts .lbl { font-size: 12px; color: var(--dim); }
+  #hint { position: absolute; left: 8px; bottom: 8px; font-size: 12px; color: var(--dim); background: rgba(12,8,14,.75); padding: 3px 8px; border-radius: 4px; pointer-events: none; max-width: 70%; }
+  #coords { position: absolute; right: 8px; bottom: 8px; font: 11px ui-monospace, Menlo, monospace; color: var(--dim); background: rgba(12,8,14,.75); padding: 3px 6px; border-radius: 4px; pointer-events: none; }
+  #layers { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 60%; }
+  #insp .f { display: flex; flex-direction: column; gap: 3px; margin: 6px 0; }
+  #insp .f > span { font-size: 12px; color: var(--dim); }
+  #insp h3 { font-size: 15px; margin: 4px 0; }
+  .reg { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid rgba(220,180,110,.18); border-radius: 6px; margin: 5px 0; cursor: pointer; }
+  .reg.sel { border-color: var(--gold); background: #2a1e14; }
+  .reg b { font-weight: normal; color: var(--gold2); flex: 1; }
+  .reg small { color: var(--dim); }
+  .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+  .pick .thumb { min-height: 64px; }
+  .pick .thumb.txt { justify-content: center; font-size: 12px; color: var(--text); text-align: center; padding: 6px 4px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <a href="index.html"><button class="small">Tools</button></a>
+    <h1>Map Editor</h1>
+    <button id="bRegions" class="primary">Regions</button>
+    <span id="rname" style="color:var(--gold2)">—</span>
+    <span class="grow"></span>
+    <button id="b3d">3D</button>
+    <button id="bUndo">Undo</button><button id="bRedo">Redo</button>
+    <button id="bSave">Save</button>
+    <button id="bPlay">Playtest</button>
+    <button id="bExport">Export</button>
+  </header>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <canvas id="gl"></canvas>
+    <div id="layers"></div>
+    <div id="hint"></div>
+    <div id="coords"></div>
+  </div>
+  <footer>
+    <div class="toolbar" id="tools"></div>
+    <div id="opts"></div>
+  </footer>
+</div>
+
+<div class="drawer" id="regions">
+  <div class="head"><h2>Regions</h2><button id="bNewReg" class="small primary">New region…</button><button class="small" data-close>Close</button></div>
+  <div class="scroll" style="flex:1" id="regList"></div>
+</div>
+<div class="drawer right" id="insp">
+  <div class="head"><h2 id="inspTitle">Selected</h2><button class="small" data-close>Close</button></div>
+  <div class="scroll" style="flex:1" id="inspBody"></div>
+</div>
+<div class="drawer right" id="palette">
+  <div class="head"><h2>Place</h2><input type="text" id="psearch" placeholder="search…" style="width:120px"><button class="small" data-close>Close</button></div>
+  <div class="scroll" style="flex:1" id="palBody"></div>
+</div>
+
+<script type="module" src="../js/tools/map-editor.js"></script>
+</body>
+</html>
